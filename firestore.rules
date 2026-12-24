@@ -232,6 +232,24 @@ service cloud.firestore {
         data.status is string && data.status in ['Aktif', 'Nonaktif'];
     }
 
+    function isValidUnitInfo(data, docId) {
+      return data.keys().hasAll([
+          'id', 'name', 'shortName', 'description', 'leader', 'iconName', 'color', 'badgeColor'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'shortName', 'description', 'leader', 'iconName', 'color', 'badgeColor'
+        ]) &&
+        data.id == docId &&
+        isValidUnit(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 60 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.leader is string && data.leader.size() >= 1 && data.leader.size() <= 150 &&
+        data.iconName is string && data.iconName in ['Building2', 'GraduationCap', 'BookOpen', 'ShieldCheck'] &&
+        data.color is string && data.color in ['emerald', 'amber', 'indigo', 'teal', 'sky', 'rose'] &&
+        data.badgeColor is string && data.badgeColor.size() >= 1 && data.badgeColor.size() <= 150;
+    }
+
     // --- Collection Rules ---
 
     // Startup connection check sentinel (read-only non-PII doc for signed-in clients)
@@ -386,6 +404,18 @@ service cloud.firestore {
           'mappedPaymentMethod', 'isInterUnitElimination', 'openingBalance', 'status'
         ]);
       allow delete: if isVerified() && isValidId(accountId) && isAdmin();
+    }
+
+    match /units/{unitId} {
+      allow get: if isVerified() && isValidId(unitId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(unitId) && isValidUnitInfo(incoming(), unitId) && isAdmin();
+      allow update: if isVerified() && isValidId(unitId) && isValidUnitInfo(incoming(), unitId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'shortName', 'description', 'leader', 'iconName', 'color', 'badgeColor'
+        ]);
+      allow delete: if isVerified() && isValidId(unitId) && isAdmin();
     }
   }
 }

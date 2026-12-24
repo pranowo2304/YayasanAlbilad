@@ -21,7 +21,8 @@ import {
   BookOpen,
   Layers
 } from 'lucide-react';
-import { UnitType, AppNotification, UserRole } from '../types';
+import { UnitInfo, UnitType, AppNotification, UserRole } from '../types';
+import { UNITS_DATA } from '../data/seedData';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
@@ -42,6 +43,7 @@ interface NavbarProps {
   authUserEmail?: string | null;
   onSignIn?: () => void;
   onSignOut?: () => void;
+  units?: UnitInfo[];
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -61,7 +63,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   foundationName,
   authUserEmail,
   onSignIn,
-  onSignOut
+  onSignOut,
+  units = UNITS_DATA
 }) => {
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
@@ -266,10 +269,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="bg-emerald-950 text-emerald-100 border border-emerald-700 rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer shadow-sm"
             >
               <option value="all">🌟 Semua Unit (Gabungan)</option>
-              <option value="masjid">🕌 Masjid Al Bilad</option>
-              <option value="tk">🎨 TK Islam Al Bilad</option>
-              <option value="pesantren">📖 Pesantren Islam Al Bilad</option>
-              <option value="yayasan">🏛️ Yayasan Pusat</option>
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.id === 'masjid' ? '🕌' : u.id === 'tk' ? '🎨' : u.id === 'pesantren' ? '📖' : '🏛️'} {u.name}
+                </option>
+              ))}
             </select>
 
             <button

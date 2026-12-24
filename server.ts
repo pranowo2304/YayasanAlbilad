@@ -1,17 +1,22 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 
+function getAiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json());
-
-  // Initialize Gemini SDK server-side
-  const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
 
   // API endpoint for parsing transaction description with Gemini
   app.post('/api/parse-transaction', async (req, res) => {
@@ -30,6 +35,11 @@ Ekstraksi informasi berikut dalam format JSON valid:
 3. "refinedDescription": Uraian yang rapi dan profesional yang menjelaskan tujuan transaksi dan dari/untuk siapa.
 
 Berikan output murni dalam format JSON object dengan kunci: senderOrRecipient, category, refinedDescription.`;
+
+      const ai = getAiClient();
+      if (!ai) {
+        throw new Error('GEMINI_API_KEY not configured');
+      }
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
@@ -96,49 +106,64 @@ Berikan output murni dalam format JSON object dengan kunci: senderOrRecipient, c
   });
 
   const httpServer = http.createServer(app);
+  const isProduction = process.env.NODE_ENV === 'production';
+  const distDir = path.resolve(import.meta.dirname, 'dist');
 
-  // Create Vite server in middleware mode sharing the Express HTTP server for clean WS upgrades
-  const vite = await createViteServer({
-    server: {
-      middlewareMode: true,
-      hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
-    },
-    appType: 'spa',
-  });
-
-  // When HMR is disabled, keep Vite's real client helpers (updateStyle, etc.)
-  // while skipping the HMR WebSocket connect call that fails in proxied preview.
-  if (process.env.DISABLE_HMR === 'true') {
-    app.get('/@vite/client', async (_req, res, next) => {
-      try {
-        const result = await vite.transformRequest('/@vite/client');
-        if (!result) return next();
-        const patched = result.code
-          .replace(
-            'transport.connect(createHMRHandler(handleMessage));',
-            '/* HMR WebSocket disabled via DISABLE_HMR=true */'
-          )
-          .replace(
-            'else throw new SendBeforeConnectError("send was called before connect");',
-            'else return;'
-          )
-          .replace(
-            'else throw new SendBeforeConnectError("invoke was called before connect");',
-            'else return;'
-          );
-        res.type('application/javascript').send(patched);
-      } catch (err) {
-        next(err);
-      }
+  if (isProduction && fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
     });
+  } else {
+    // Create Vite server in middleware mode sharing the Express HTTP server for clean WS upgrades
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
+      appType: 'spa',
+    });
+
+    // When HMR is disabled, keep Vite's real client helpers (updateStyle, etc.)
+    // while skipping the HMR WebSocket connect call that fails in proxied preview.
+    if (process.env.DISABLE_HMR === 'true') {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest('/@vite/client');
+          if (!result) return next();
+          const patched = result.code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR WebSocket disabled via DISABLE_HMR=true */'
+            )
+            .replace(
+              'else throw new SendBeforeConnectError("send was called before connect");',
+              'else return;'
+            )
+            .replace(
+              'else throw new SendBeforeConnectError("invoke was called before connect");',
+              'else return;'
+            );
+          res.type('application/javascript').send(patched);
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
+
+    app.use(vite.middlewares);
   }
 
-  app.use(vite.middlewares);
+  const portArgIndex = process.argv.indexOf('--port');
+  const cliPort = portArgIndex !== -1 ? Number(process.argv[portArgIndex + 1]) : NaN;
+  const PORT = Number.isFinite(cliPort) && cliPort > 0 ? cliPort : Number(process.env.PORT) || 3000;
 
-  const PORT = Number(process.env.PORT) || 3000;
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

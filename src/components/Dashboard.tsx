@@ -1,6 +1,7 @@
 import React from 'react';
 import { 
   Transaction, 
+  UnitInfo,
   UnitType 
 } from '../types';
 import { UNITS_DATA } from '../data/seedData';
@@ -32,6 +33,7 @@ import {
 
 interface DashboardProps {
   transactions: Transaction[];
+  units?: UnitInfo[];
   selectedUnitFilter: UnitType | 'all';
   setActiveTab: (tab: string) => void;
   onOpenAddModal: () => void;
@@ -40,6 +42,7 @@ interface DashboardProps {
 
 export const Dashboard: React.FC<DashboardProps> = ({
   transactions,
+  units = UNITS_DATA,
   selectedUnitFilter,
   setActiveTab,
   onOpenAddModal,
@@ -60,7 +63,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const netBalance = totalIn - totalOut;
 
   // Calculate per-unit balances for summary cards
-  const unitBalances = UNITS_DATA.map(unit => {
+  const unitBalances = units.map(unit => {
     const unitTrx = transactions.filter(t => t.unit === unit.id);
     const inSum = unitTrx.filter(t => t.type === 'in').reduce((acc, t) => acc + t.amount, 0);
     const outSum = unitTrx.filter(t => t.type === 'out').reduce((acc, t) => acc + t.amount, 0);
@@ -104,7 +107,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const getUnitName = (unitId: UnitType) => {
-    const found = UNITS_DATA.find(u => u.id === unitId);
+    const found = units.find(u => u.id === unitId);
     return found ? found.name : unitId;
   };
 
@@ -121,7 +124,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
           <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight mb-2">
             {selectedUnitFilter === 'all' 
-              ? 'Laporan Konsolidasi Yayasan Al Bilad' 
+              ? 'Laporan Konsolidasi Yayasan Masjid Al Bilad' 
               : `Laporan Keuangan ${getUnitName(selectedUnitFilter)}`}
           </h2>
           <p className="text-emerald-100 text-sm sm:text-base leading-relaxed mb-6">
@@ -347,7 +350,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredTrx.slice(0, 5).map((trx) => {
-                const unitInfo = UNITS_DATA.find(u => u.id === trx.unit);
+                const unitInfo = units.find(u => u.id === trx.unit);
                 const isIn = trx.type === 'in';
                 return (
                   <tr 

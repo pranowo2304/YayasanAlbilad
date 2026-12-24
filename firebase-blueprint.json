@@ -199,6 +199,22 @@
         "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] }
       },
       "required": ["id", "code", "name", "group", "normalBalance", "unit", "consolidationCode", "consolidationName", "openingBalance", "status"]
+    },
+    "UnitInfo": {
+      "title": "UnitInfo",
+      "description": "Profile metadata for each foundation unit (Masjid, TK Islam, Pesantren, Yayasan Pusat).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"], "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "shortName": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "leader": { "type": "string", "maxLength": 150 },
+        "iconName": { "type": "string", "enum": ["Building2", "GraduationCap", "BookOpen", "ShieldCheck"] },
+        "color": { "type": "string", "enum": ["emerald", "amber", "indigo", "teal", "sky", "rose"] },
+        "badgeColor": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["id", "name", "shortName", "description", "leader", "iconName", "color", "badgeColor"]
     }
   },
   "firestore": {
@@ -253,6 +269,10 @@
     "chartOfAccounts/{accountId}": {
       "schema": { "$ref": "#/entities/CoaAccount" },
       "description": "Chart of Accounts for Masjid, TK Islam, Pesantren, and Yayasan Pusat consolidation."
+    },
+    "units/{unitId}": {
+      "schema": { "$ref": "#/entities/UnitInfo" },
+      "description": "Editable metadata (name, short name, leader, description, icon, theme) for foundation units."
     }
   }
 }

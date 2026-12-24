@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, BankAccount, Branch, CoaAccount } from './types';
-import { INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES } from './data/seedData';
+import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, BankAccount, Branch, CoaAccount } from './types';
+import { UNITS_DATA, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES } from './data/seedData';
 import { INITIAL_COA_ACCOUNTS } from './data/coaData';
 import { Navbar } from './components/Navbar';
 import { Dashboard } from './components/Dashboard';
@@ -95,6 +95,17 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_COA_ACCOUNTS;
   });
 
+  const mergeUnitsWithDefaults = (savedUnits: UnitInfo[]): UnitInfo[] =>
+    UNITS_DATA.map((def) => {
+      const found = savedUnits.find((u) => u.id === def.id);
+      return found ? { ...def, ...found, id: def.id } : def;
+    });
+
+  const [units, setUnits] = useState<UnitInfo[]>(() => {
+    const saved = localStorage.getItem('al_bilad_units');
+    return saved ? mergeUnitsWithDefaults(JSON.parse(saved)) : UNITS_DATA;
+  });
+
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [selectedUnitFilter, setSelectedUnitFilter] = useState<UnitType | 'all'>('all');
   const [selectedLedgerAccountCode, setSelectedLedgerAccountCode] = useState<string | undefined>(undefined);
@@ -159,6 +170,7 @@ export default function App() {
           cloudDonors,
           cloudBudgets,
           cloudCoa,
+          cloudUnits,
         ] = await Promise.all([
           fetchCollection<FoundationOfficial>('officials'),
           fetchCollection<FoundationDivision>('divisions'),
@@ -171,6 +183,7 @@ export default function App() {
           fetchCollection<Donor>('donors'),
           fetchCollection<Budget>('budgetItems'),
           fetchCollection<CoaAccount>('chartOfAccounts'),
+          fetchCollection<UnitInfo>('units'),
         ]);
 
         if (!isMounted) return;
@@ -182,6 +195,7 @@ export default function App() {
         if (cloudBank.length > 0) setBankAccounts(cloudBank);
         if (cloudBranches.length > 0) setBranches(cloudBranches);
         if (cloudCoa.length > 0) setCoaAccounts(cloudCoa);
+        if (cloudUnits.length > 0) setUnits(mergeUnitsWithDefaults(cloudUnits));
         setTransactions(cloudTrx);
         setDonationEvents(cloudEvents);
         setZiswafList(cloudZiswaf);
@@ -257,6 +271,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('al_bilad_coa_accounts', JSON.stringify(coaAccounts));
   }, [coaAccounts]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_units', JSON.stringify(units));
+  }, [units]);
 
   useEffect(() => {
     localStorage.setItem('al_bilad_dark', darkMode ? 'true' : 'false');
@@ -383,7 +401,8 @@ export default function App() {
           ...INITIAL_DONORS.map(d => saveDocument('donors', d)),
           ...INITIAL_ZISWAF.map(z => saveDocument('ziswafRecords', z)),
           ...INITIAL_DONATION_EVENTS.map(e => saveDocument('donationEvents', e)),
-          ...INITIAL_COA_ACCOUNTS.map(c => saveDocument('chartOfAccounts', c))
+          ...INITIAL_COA_ACCOUNTS.map(c => saveDocument('chartOfAccounts', c)),
+          ...UNITS_DATA.map(u => saveDocument('units', u))
         ]);
       }
       
@@ -394,6 +413,7 @@ export default function App() {
       setBankAccounts(INITIAL_BANK_ACCOUNTS);
       setBranches(INITIAL_BRANCHES);
       setCoaAccounts(INITIAL_COA_ACCOUNTS);
+      setUnits(UNITS_DATA);
       setTransactions(INITIAL_TRANSACTIONS);
       setBudgets(INITIAL_BUDGETS);
       setDonors(INITIAL_DONORS);
@@ -469,6 +489,11 @@ export default function App() {
   const handleDeleteCoaAccount = (id: string) => {
     setCoaAccounts((prev) => prev.filter((item) => item.id !== id));
     persistWrite(deleteDocument('chartOfAccounts', id));
+  };
+
+  const handleSaveUnit = (updatedUnit: UnitInfo) => {
+    setUnits((prev) => prev.map((u) => (u.id === updatedUnit.id ? updatedUnit : u)));
+    persistWrite(saveDocument('units', updatedUnit));
   };
 
   const handleSyncAllCoaToFirestore = async (): Promise<{ ok: boolean; count: number; error?: string }> => {
@@ -586,6 +611,7 @@ export default function App() {
           authUserEmail={authUser?.email}
           onSignIn={handleGoogleSignIn}
           onSignOut={handleGoogleSignOut}
+          units={units}
         />
       )}
 
@@ -594,6 +620,7 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <Dashboard
             transactions={transactions}
+            units={units}
             selectedUnitFilter={selectedUnitFilter}
             setActiveTab={setActiveTab}
             onOpenAddModal={() => {
@@ -680,7 +707,9 @@ export default function App() {
 
         {activeTab === 'units' && (
           <UnitsView
+            units={units}
             transactions={transactions}
+            onSaveUnit={handleSaveUnit}
             onSelectUnitFilter={(unit) => setSelectedUnitFilter(unit)}
             setActiveTab={setActiveTab}
           />
