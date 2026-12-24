@@ -1,0 +1,8 @@
+{
+  "name": "Remix Yayasan Masjid Al Bilad - Sistem Keuangan",
+  "description": "Sistem keuangan terintegrasi untuk pengelolaan Masjid, TK Islam, dan Pesantren Islam Al Bilad dengan laporan transparan dan ekspor lengkap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

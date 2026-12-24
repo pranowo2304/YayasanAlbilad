@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial cash inflow or outflow record for any foundation unit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "type": { "type": "string", "enum": ["in", "out"] },
+        "date": { "type": "string", "maxLength": 32 },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 },
+        "donorOrRecipient": { "type": "string", "maxLength": 150 },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "Kas"] },
+        "receiptNumber": { "type": "string", "maxLength": 80 },
+        "eventId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "unit", "type", "date", "amount", "category", "description", "donorOrRecipient", "paymentMethod"]
+    },
+    "BudgetItem": {
+      "title": "BudgetItem",
+      "description": "Monthly unit budget allocation (RAB) record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "category": { "type": "string", "maxLength": 150 },
+        "allocated": { "type": "number" },
+        "period": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id", "unit", "category", "allocated", "period"]
+    },
+    "Donor": {
+      "title": "Donor",
+      "description": "Donor profile containing private contact information (PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "totalDonated": { "type": "number" },
+        "lastDonationDate": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id", "name", "phone", "unit", "totalDonated", "lastDonationDate"]
+    },
+    "DonationEvent": {
+      "title": "DonationEvent",
+      "description": "Fundraising campaign or donation event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "targetAmount": { "type": "number" },
+        "collectedAmount": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["Aktif", "Selesai", "Akan Datang"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "flyerUrl": { "type": "string", "maxLength": 300000 }
+      },
+      "required": ["id", "title", "unit", "targetAmount", "collectedAmount", "startDate", "endDate", "status", "description"]
+    },
+    "ZiswafRecord": {
+      "title": "ZiswafRecord",
+      "description": "Zakat, Infaq, Shadaqah, and Wakaf collection or distribution record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["Zakat", "Infaq", "Shadaqah", "Wakaf"] },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "donorName": { "type": "string", "maxLength": 150 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "maxLength": 32 },
+        "beneficiaryOrPurpose": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Diterima", "Disalurkan"] }
+      },
+      "required": ["id", "type", "unit", "donorName", "amount", "date", "beneficiaryOrPurpose", "status"]
+    },
+    "FoundationSettings": {
+      "title": "FoundationSettings",
+      "description": "Foundation identity, vision, and logo settings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 200 },
+        "tagline": { "type": "string", "maxLength": 300 },
+        "address": { "type": "string", "maxLength": 400 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 150 },
+        "website": { "type": "string", "maxLength": 150 },
+        "establishedYear": { "type": "string", "maxLength": 16 },
+        "vision": { "type": "string", "maxLength": 1000 },
+        "logoUrl": { "type": "string", "maxLength": 200000 }
+      },
+      "required": ["name", "tagline", "address", "phone", "email", "website", "establishedYear", "vision"]
+    },
+    "FoundationOfficial": {
+      "title": "FoundationOfficial",
+      "description": "Foundation leadership directory (contains PII phone numbers).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "position": { "type": "string", "maxLength": 150 },
+        "name": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "unit": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "position", "name", "phone", "unit"]
+    },
+    "FoundationDivision": {
+      "title": "FoundationDivision",
+      "description": "Operational divisions across foundation units.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "code": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 150 },
+        "head": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "unit", "code", "name", "head", "description"]
+    },
+    "SystemUser": {
+      "title": "SystemUser",
+      "description": "Authorized system user directory with RBAC roles and PII email.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "email": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["Super Admin", "Bendahara Masjid", "Bendahara TK", "Bendahara Pesantren"] },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan", "all"] },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] }
+      },
+      "required": ["id", "name", "email", "role", "unit", "status"]
+    },
+    "BankAccount": {
+      "title": "BankAccount",
+      "description": "Official foundation donation bank accounts and QRIS details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "bankName": { "type": "string", "maxLength": 150 },
+        "accountNumber": { "type": "string", "maxLength": 60 },
+        "accountHolder": { "type": "string", "maxLength": 150 },
+        "qrCodeUrl": { "type": "string", "maxLength": 200000 }
+      },
+      "required": ["id", "unit", "bankName", "accountNumber", "accountHolder"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Foundation branches and locations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "city": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 400 },
+        "manager": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["Pusat", "Cabang Utama", "Cabang Pembantu"] }
+      },
+      "required": ["id", "name", "city", "address", "manager", "status"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Trusted admin allowlist keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    },
+    "CoaAccount": {
+      "title": "CoaAccount",
+      "description": "Chart of Accounts (COA) entry per foundation unit mapped to Yayasan Pusat consolidation groups.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 200 },
+        "group": { "type": "string", "enum": ["aset", "liabilitas", "aset_neto", "pendapatan", "beban"] },
+        "normalBalance": { "type": "string", "enum": ["debit", "kredit"] },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "consolidationCode": { "type": "string", "maxLength": 32 },
+        "consolidationName": { "type": "string", "maxLength": 200 },
+        "mappedCategory": { "type": "string", "maxLength": 150 },
+        "mappedPaymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "Kas"] },
+        "isInterUnitElimination": { "type": "boolean" },
+        "openingBalance": { "type": "number" },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] }
+      },
+      "required": ["id", "code", "name", "group", "normalBalance", "unit", "consolidationCode", "consolidationName", "openingBalance", "status"]
+    }
+  },
+  "firestore": {
+    "transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Cash inflow and outflow transactions managed by verified foundation admins."
+    },
+    "budgetItems/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetItem" },
+      "description": "Unit budget allocations managed by verified foundation admins."
+    },
+    "donors/{donorId}": {
+      "schema": { "$ref": "#/entities/Donor" },
+      "description": "Private donor records (PII) strictly restricted to verified foundation admins."
+    },
+    "donationEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/DonationEvent" },
+      "description": "Fundraising events managed by verified foundation admins; active events readable publicly."
+    },
+    "ziswafRecords/{ziswafId}": {
+      "schema": { "$ref": "#/entities/ZiswafRecord" },
+      "description": "ZISWAF collection and distribution records managed by verified foundation admins."
+    },
+    "settings/{settingId}": {
+      "schema": { "$ref": "#/entities/FoundationSettings" },
+      "description": "Foundation identity settings managed by verified foundation admins."
+    },
+    "officials/{officialId}": {
+      "schema": { "$ref": "#/entities/FoundationOfficial" },
+      "description": "Foundation officials directory (PII) strictly restricted to verified foundation admins."
+    },
+    "divisions/{divisionId}": {
+      "schema": { "$ref": "#/entities/FoundationDivision" },
+      "description": "Foundation divisions managed by verified foundation admins."
+    },
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/SystemUser" },
+      "description": "System user RBAC records (PII) strictly restricted to verified foundation admins."
+    },
+    "bankAccounts/{bankId}": {
+      "schema": { "$ref": "#/entities/BankAccount" },
+      "description": "Foundation donation bank accounts; publicly readable for donations, admin-managed."
+    },
+    "branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Foundation branch locations managed by verified foundation admins."
+    },
+    "admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Server-verified admin UIDs managed exclusively by Super Admin."
+    },
+    "chartOfAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/CoaAccount" },
+      "description": "Chart of Accounts for Masjid, TK Islam, Pesantren, and Yayasan Pusat consolidation."
+    }
+  }
+}

@@ -1,0 +1,389 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email in ['dkmalbiladtv@gmail.com', 'pranowo.tfc@gmail.com'] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUnit(unit) {
+      return unit is string && unit in ['masjid', 'tk', 'pesantren', 'yayasan'];
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- Entity Validation Blueprints (Pillar 2) ---
+    function isValidTransaction(data, docId) {
+      return data.keys().hasAll([
+          'id', 'unit', 'type', 'date', 'amount', 'category',
+          'description', 'donorOrRecipient', 'paymentMethod'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'unit', 'type', 'date', 'amount', 'category',
+          'description', 'donorOrRecipient', 'paymentMethod',
+          'receiptNumber', 'eventId'
+        ]) &&
+        data.id == docId &&
+        isValidUnit(data.unit) &&
+        data.type is string && data.type in ['in', 'out'] &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 32 &&
+        data.amount is number && data.amount >= 0 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 150 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.donorOrRecipient is string && data.donorOrRecipient.size() <= 150 &&
+        data.paymentMethod is string && data.paymentMethod in ['Tunai', 'Transfer Bank', 'QRIS', 'Kas'] &&
+        isValidOptionalString(data, 'receiptNumber', 80) &&
+        isValidOptionalString(data, 'eventId', 128);
+    }
+
+    function isValidBudgetItem(data, docId) {
+      return data.keys().hasAll(['id', 'unit', 'category', 'allocated', 'period']) &&
+        data.keys().hasOnly(['id', 'unit', 'category', 'allocated', 'period']) &&
+        data.id == docId &&
+        isValidUnit(data.unit) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 150 &&
+        data.allocated is number && data.allocated >= 0 &&
+        data.period is string && data.period.size() >= 1 && data.period.size() <= 32;
+    }
+
+    function isValidDonor(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'phone', 'unit', 'totalDonated', 'lastDonationDate']) &&
+        data.keys().hasOnly(['id', 'name', 'phone', 'unit', 'totalDonated', 'lastDonationDate']) &&
+        data.id == docId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        isValidUnit(data.unit) &&
+        data.totalDonated is number && data.totalDonated >= 0 &&
+        data.lastDonationDate is string && data.lastDonationDate.size() >= 1 && data.lastDonationDate.size() <= 32;
+    }
+
+    function isValidDonationEvent(data, docId) {
+      return data.keys().hasAll([
+          'id', 'title', 'unit', 'targetAmount', 'collectedAmount',
+          'startDate', 'endDate', 'status', 'description'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'unit', 'targetAmount', 'collectedAmount',
+          'startDate', 'endDate', 'status', 'description', 'flyerUrl'
+        ]) &&
+        data.id == docId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isValidUnit(data.unit) &&
+        data.targetAmount is number && data.targetAmount >= 0 &&
+        data.collectedAmount is number && data.collectedAmount >= 0 &&
+        data.startDate is string && data.startDate.size() >= 1 && data.startDate.size() <= 32 &&
+        data.endDate is string && data.endDate.size() >= 1 && data.endDate.size() <= 32 &&
+        data.status is string && data.status in ['Aktif', 'Selesai', 'Akan Datang'] &&
+        data.description is string && data.description.size() <= 1000 &&
+        isValidOptionalString(data, 'flyerUrl', 300000);
+    }
+
+    function isValidZiswafRecord(data, docId) {
+      return data.keys().hasAll([
+          'id', 'type', 'unit', 'donorName', 'amount', 'date', 'beneficiaryOrPurpose', 'status'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'type', 'unit', 'donorName', 'amount', 'date', 'beneficiaryOrPurpose', 'status'
+        ]) &&
+        data.id == docId &&
+        data.type is string && data.type in ['Zakat', 'Infaq', 'Shadaqah', 'Wakaf'] &&
+        isValidUnit(data.unit) &&
+        data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 150 &&
+        data.amount is number && data.amount >= 0 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 32 &&
+        data.beneficiaryOrPurpose is string && data.beneficiaryOrPurpose.size() <= 300 &&
+        data.status is string && data.status in ['Diterima', 'Disalurkan'];
+    }
+
+    function isValidFoundationSettings(data) {
+      return data.keys().hasAll([
+          'name', 'tagline', 'address', 'phone', 'email', 'website', 'establishedYear', 'vision'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'tagline', 'address', 'phone', 'email', 'website', 'establishedYear', 'vision', 'logoUrl'
+        ]) &&
+        isValidOptionalString(data, 'id', 128) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.tagline is string && data.tagline.size() <= 300 &&
+        data.address is string && data.address.size() <= 400 &&
+        data.phone is string && data.phone.size() <= 50 &&
+        data.email is string && data.email.size() <= 150 &&
+        data.website is string && data.website.size() <= 150 &&
+        data.establishedYear is string && data.establishedYear.size() <= 16 &&
+        data.vision is string && data.vision.size() <= 1000 &&
+        isValidOptionalString(data, 'logoUrl', 200000);
+    }
+
+    function isValidFoundationOfficial(data, docId) {
+      return data.keys().hasAll(['id', 'position', 'name', 'phone', 'unit']) &&
+        data.keys().hasOnly(['id', 'position', 'name', 'phone', 'unit']) &&
+        data.id == docId &&
+        data.position is string && data.position.size() >= 1 && data.position.size() <= 150 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 50;
+    }
+
+    function isValidFoundationDivision(data, docId) {
+      return data.keys().hasAll(['id', 'unit', 'code', 'name', 'head', 'description']) &&
+        data.keys().hasOnly(['id', 'unit', 'code', 'name', 'head', 'description']) &&
+        data.id == docId &&
+        isValidUnit(data.unit) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.head is string && data.head.size() <= 150 &&
+        data.description is string && data.description.size() <= 500;
+    }
+
+    function isValidSystemUser(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'email', 'role', 'unit', 'status']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'role', 'unit', 'status']) &&
+        data.id == docId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.role is string && data.role in ['Super Admin', 'Bendahara Masjid', 'Bendahara TK', 'Bendahara Pesantren'] &&
+        data.unit is string && data.unit in ['masjid', 'tk', 'pesantren', 'yayasan', 'all'] &&
+        data.status is string && data.status in ['Aktif', 'Nonaktif'];
+    }
+
+    function isValidBankAccount(data, docId) {
+      return data.keys().hasAll(['id', 'unit', 'bankName', 'accountNumber', 'accountHolder']) &&
+        data.keys().hasOnly(['id', 'unit', 'bankName', 'accountNumber', 'accountHolder', 'qrCodeUrl']) &&
+        data.id == docId &&
+        isValidUnit(data.unit) &&
+        data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 150 &&
+        data.accountNumber is string && data.accountNumber.size() >= 1 && data.accountNumber.size() <= 60 &&
+        data.accountHolder is string && data.accountHolder.size() >= 1 && data.accountHolder.size() <= 150 &&
+        isValidOptionalString(data, 'qrCodeUrl', 200000);
+    }
+
+    function isValidBranch(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'city', 'address', 'manager', 'status']) &&
+        data.keys().hasOnly(['id', 'name', 'city', 'address', 'manager', 'status']) &&
+        data.id == docId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 100 &&
+        data.address is string && data.address.size() <= 400 &&
+        data.manager is string && data.manager.size() <= 150 &&
+        data.status is string && data.status in ['Pusat', 'Cabang Utama', 'Cabang Pembantu'];
+    }
+
+    function isValidAdminAccount(data) {
+      return data.keys().hasAll(['email', 'role']) &&
+        data.keys().hasOnly(['email', 'role']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.role == 'admin';
+    }
+
+    function isValidCoaAccount(data, docId) {
+      return data.keys().hasAll([
+          'id', 'code', 'name', 'group', 'normalBalance', 'unit',
+          'consolidationCode', 'consolidationName', 'openingBalance', 'status'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'name', 'group', 'normalBalance', 'unit',
+          'consolidationCode', 'consolidationName', 'mappedCategory',
+          'mappedPaymentMethod', 'isInterUnitElimination', 'openingBalance', 'status'
+        ]) &&
+        data.id == docId &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 32 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.group is string && data.group in ['aset', 'liabilitas', 'aset_neto', 'pendapatan', 'beban'] &&
+        data.normalBalance is string && data.normalBalance in ['debit', 'kredit'] &&
+        isValidUnit(data.unit) &&
+        data.consolidationCode is string && data.consolidationCode.size() >= 1 && data.consolidationCode.size() <= 32 &&
+        data.consolidationName is string && data.consolidationName.size() >= 1 && data.consolidationName.size() <= 200 &&
+        isValidOptionalString(data, 'mappedCategory', 150) &&
+        (!('mappedPaymentMethod' in data) || (data.mappedPaymentMethod is string && data.mappedPaymentMethod in ['Tunai', 'Transfer Bank', 'QRIS', 'Kas'])) &&
+        (!('isInterUnitElimination' in data) || data.isInterUnitElimination is bool) &&
+        data.openingBalance is number &&
+        data.status is string && data.status in ['Aktif', 'Nonaktif'];
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connection check sentinel (read-only non-PII doc for signed-in clients)
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(adminId) && isValidAdminAccount(incoming()) && isAdmin();
+      allow update: if isVerified() && isValidId(adminId) && isValidAdminAccount(incoming()) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isVerified() && isValidId(adminId) && isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isVerified() && isValidId(transactionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(transactionId) && isValidTransaction(incoming(), transactionId) && isAdmin();
+      allow update: if isVerified() && isValidId(transactionId) && isValidTransaction(incoming(), transactionId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'unit', 'type', 'date', 'amount', 'category',
+          'description', 'donorOrRecipient', 'paymentMethod',
+          'receiptNumber', 'eventId'
+        ]);
+      allow delete: if isVerified() && isValidId(transactionId) && isAdmin();
+    }
+
+    match /budgetItems/{budgetId} {
+      allow get: if isVerified() && isValidId(budgetId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(budgetId) && isValidBudgetItem(incoming(), budgetId) && isAdmin();
+      allow update: if isVerified() && isValidId(budgetId) && isValidBudgetItem(incoming(), budgetId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['unit', 'category', 'allocated', 'period']);
+      allow delete: if isVerified() && isValidId(budgetId) && isAdmin();
+    }
+
+    // PII Collection: Donor contact info strictly admin-only
+    match /donors/{donorId} {
+      allow get: if isVerified() && isValidId(donorId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(donorId) && isValidDonor(incoming(), donorId) && isAdmin();
+      allow update: if isVerified() && isValidId(donorId) && isValidDonor(incoming(), donorId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'unit', 'totalDonated', 'lastDonationDate']);
+      allow delete: if isVerified() && isValidId(donorId) && isAdmin();
+    }
+
+    match /donationEvents/{eventId} {
+      allow get: if isValidId(eventId) && (isAdmin() || existing().status == 'Aktif');
+      allow list: if isAdmin() || existing().status == 'Aktif';
+      allow create: if isVerified() && isValidId(eventId) && isValidDonationEvent(incoming(), eventId) && isAdmin();
+      allow update: if isVerified() && isValidId(eventId) && isValidDonationEvent(incoming(), eventId) &&
+        (existing().status != 'Selesai' || isAdmin()) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'unit', 'targetAmount', 'collectedAmount',
+          'startDate', 'endDate', 'status', 'description', 'flyerUrl'
+        ]);
+      allow delete: if isVerified() && isValidId(eventId) && isAdmin();
+    }
+
+    match /ziswafRecords/{ziswafId} {
+      allow get: if isVerified() && isValidId(ziswafId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(ziswafId) && isValidZiswafRecord(incoming(), ziswafId) && isAdmin();
+      allow update: if isVerified() && isValidId(ziswafId) && isValidZiswafRecord(incoming(), ziswafId) &&
+        (existing().status != 'Disalurkan' || isAdmin()) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'type', 'unit', 'donorName', 'amount', 'date', 'beneficiaryOrPurpose', 'status'
+        ]);
+      allow delete: if isVerified() && isValidId(ziswafId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isVerified() && isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(settingId) && isValidFoundationSettings(incoming()) && isAdmin();
+      allow update: if isVerified() && isValidId(settingId) && isValidFoundationSettings(incoming()) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'id', 'name', 'tagline', 'address', 'phone', 'email', 'website', 'establishedYear', 'vision', 'logoUrl'
+        ]);
+      allow delete: if isVerified() && isValidId(settingId) && isAdmin();
+    }
+
+    // PII Collection: Officials phone numbers strictly admin-only
+    match /officials/{officialId} {
+      allow get: if isVerified() && isValidId(officialId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(officialId) && isValidFoundationOfficial(incoming(), officialId) && isAdmin();
+      allow update: if isVerified() && isValidId(officialId) && isValidFoundationOfficial(incoming(), officialId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['position', 'name', 'phone', 'unit']);
+      allow delete: if isVerified() && isValidId(officialId) && isAdmin();
+    }
+
+    match /divisions/{divisionId} {
+      allow get: if isVerified() && isValidId(divisionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(divisionId) && isValidFoundationDivision(incoming(), divisionId) && isAdmin();
+      allow update: if isVerified() && isValidId(divisionId) && isValidFoundationDivision(incoming(), divisionId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['unit', 'code', 'name', 'head', 'description']);
+      allow delete: if isVerified() && isValidId(divisionId) && isAdmin();
+    }
+
+    // PII & RBAC Collection: System users strictly admin-only
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isValidSystemUser(incoming(), userId) && isAdmin();
+      allow update: if isVerified() && isValidId(userId) && isValidSystemUser(incoming(), userId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'unit', 'status']);
+      allow delete: if isVerified() && isValidId(userId) && isAdmin();
+    }
+
+    match /bankAccounts/{bankId} {
+      allow get: if isVerified() && isValidId(bankId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(bankId) && isValidBankAccount(incoming(), bankId) && isAdmin();
+      allow update: if isVerified() && isValidId(bankId) && isValidBankAccount(incoming(), bankId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['unit', 'bankName', 'accountNumber', 'accountHolder', 'qrCodeUrl']);
+      allow delete: if isVerified() && isValidId(bankId) && isAdmin();
+    }
+
+    match /branches/{branchId} {
+      allow get: if isVerified() && isValidId(branchId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(branchId) && isValidBranch(incoming(), branchId) && isAdmin();
+      allow update: if isVerified() && isValidId(branchId) && isValidBranch(incoming(), branchId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'address', 'manager', 'status']);
+      allow delete: if isVerified() && isValidId(branchId) && isAdmin();
+    }
+
+    match /chartOfAccounts/{accountId} {
+      allow get: if isVerified() && isValidId(accountId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(accountId) && isValidCoaAccount(incoming(), accountId) && isAdmin();
+      allow update: if isVerified() && isValidId(accountId) && isValidCoaAccount(incoming(), accountId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'group', 'normalBalance', 'unit',
+          'consolidationCode', 'consolidationName', 'mappedCategory',
+          'mappedPaymentMethod', 'isInterUnitElimination', 'openingBalance', 'status'
+        ]);
+      allow delete: if isVerified() && isValidId(accountId) && isAdmin();
+    }
+  }
+}

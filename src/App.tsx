@@ -1,0 +1,775 @@
+import React, { useState, useEffect } from 'react';
+import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, BankAccount, Branch, CoaAccount } from './types';
+import { INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES } from './data/seedData';
+import { INITIAL_COA_ACCOUNTS } from './data/coaData';
+import { Navbar } from './components/Navbar';
+import { Dashboard } from './components/Dashboard';
+import { TransactionsView } from './components/TransactionsView';
+import { UnitsView } from './components/UnitsView';
+import { BudgetView } from './components/BudgetView';
+import { ReportsView } from './components/ReportsView';
+import { DonorsView } from './components/DonorsView';
+import { ZiswafView } from './components/ZiswafView';
+import { DonationEventsView } from './components/DonationEventsView';
+import { SettingsView } from './components/SettingsView';
+import { TransactionFormView } from './components/TransactionFormView';
+import { ReceiptModal } from './components/ReceiptModal';
+import { PublicPortalView } from './components/PublicPortalView';
+import { GeneralLedgerView } from './components/GeneralLedgerView';
+import { CoaConsolidationView } from './components/CoaConsolidationView';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { auth, googleProvider } from './firebase';
+import {
+  fetchCollection,
+  fetchActiveDonationEvents,
+  fetchDocument,
+  saveDocument,
+  saveDocumentsBatch,
+  deleteDocument,
+  checkFirestoreConnection,
+} from './services/firestoreService';
+
+export default function App() {
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    const saved = localStorage.getItem('al_bilad_transactions');
+    return saved ? JSON.parse(saved) : INITIAL_TRANSACTIONS;
+  });
+
+  const [budgets, setBudgets] = useState<Budget[]>(() => {
+    const saved = localStorage.getItem('al_bilad_budgets');
+    return saved ? JSON.parse(saved) : INITIAL_BUDGETS;
+  });
+
+  const [donors, setDonors] = useState<Donor[]>(() => {
+    const saved = localStorage.getItem('al_bilad_donors');
+    return saved ? JSON.parse(saved) : INITIAL_DONORS;
+  });
+
+  const [ziswafList, setZiswafList] = useState<ZiswafRecord[]>(() => {
+    const saved = localStorage.getItem('al_bilad_ziswaf');
+    return saved ? JSON.parse(saved) : INITIAL_ZISWAF;
+  });
+
+  const [donationEvents, setDonationEvents] = useState<DonationEvent[]>(() => {
+    const saved = localStorage.getItem('al_bilad_donation_events');
+    return saved ? JSON.parse(saved) : INITIAL_DONATION_EVENTS;
+  });
+
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => {
+    const saved = localStorage.getItem('al_bilad_notifications');
+    return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
+  });
+
+  const [settings, setSettings] = useState<FoundationSettings>(() => {
+    const saved = localStorage.getItem('al_bilad_settings');
+    return saved ? JSON.parse(saved) : INITIAL_FOUNDATION_SETTINGS;
+  });
+
+  const [officials, setOfficials] = useState<FoundationOfficial[]>(() => {
+    const saved = localStorage.getItem('al_bilad_officials');
+    return saved ? JSON.parse(saved) : INITIAL_OFFICIALS;
+  });
+
+  const [divisions, setDivisions] = useState<FoundationDivision[]>(() => {
+    const saved = localStorage.getItem('al_bilad_divisions');
+    return saved ? JSON.parse(saved) : INITIAL_DIVISIONS;
+  });
+
+  const [users, setUsers] = useState<SystemUser[]>(() => {
+    const saved = localStorage.getItem('al_bilad_users');
+    return saved ? JSON.parse(saved) : INITIAL_USERS;
+  });
+
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>(() => {
+    const saved = localStorage.getItem('al_bilad_bank_accounts');
+    return saved ? JSON.parse(saved) : INITIAL_BANK_ACCOUNTS;
+  });
+
+  const [branches, setBranches] = useState<Branch[]>(() => {
+    const saved = localStorage.getItem('al_bilad_branches');
+    return saved ? JSON.parse(saved) : INITIAL_BRANCHES;
+  });
+
+  const [coaAccounts, setCoaAccounts] = useState<CoaAccount[]>(() => {
+    const saved = localStorage.getItem('al_bilad_coa_accounts');
+    return saved ? JSON.parse(saved) : INITIAL_COA_ACCOUNTS;
+  });
+
+  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [selectedUnitFilter, setSelectedUnitFilter] = useState<UnitType | 'all'>('all');
+  const [selectedLedgerAccountCode, setSelectedLedgerAccountCode] = useState<string | undefined>(undefined);
+  
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>('Super Admin');
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    return localStorage.getItem('al_bilad_dark') === 'true';
+  });
+
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [selectedReceiptTransaction, setSelectedReceiptTransaction] = useState<Transaction | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
+
+  // Subscribe to Firebase Auth state & validate server connection on boot
+  useEffect(() => {
+    void checkFirestoreConnection();
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+      setAuthError(null);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Sync data from Firestore once auth state is resolved (never blind-write on mount)
+  useEffect(() => {
+    if (!authReady) return;
+    let isMounted = true;
+
+    (async () => {
+      setIsLoading(true);
+      try {
+        if (!authUser) {
+          // Public portal read-only sync for active donation campaigns
+          try {
+            const activeEvents = await fetchActiveDonationEvents();
+            if (isMounted && activeEvents.length > 0) {
+              setDonationEvents(activeEvents);
+            }
+          } catch {
+            // Fall back to local cache if offline
+          }
+          return;
+        }
+
+        // Verify admin access on a single document before querying all collections
+        const cloudSettings = await fetchDocument<FoundationSettings>('settings', 'main');
+
+        const [
+          cloudOfficials,
+          cloudDivisions,
+          cloudUsers,
+          cloudBank,
+          cloudBranches,
+          cloudTrx,
+          cloudEvents,
+          cloudZiswaf,
+          cloudDonors,
+          cloudBudgets,
+          cloudCoa,
+        ] = await Promise.all([
+          fetchCollection<FoundationOfficial>('officials'),
+          fetchCollection<FoundationDivision>('divisions'),
+          fetchCollection<SystemUser>('users'),
+          fetchCollection<BankAccount>('bankAccounts'),
+          fetchCollection<Branch>('branches'),
+          fetchCollection<Transaction>('transactions'),
+          fetchCollection<DonationEvent>('donationEvents'),
+          fetchCollection<ZiswafRecord>('ziswafRecords'),
+          fetchCollection<Donor>('donors'),
+          fetchCollection<Budget>('budgetItems'),
+          fetchCollection<CoaAccount>('chartOfAccounts'),
+        ]);
+
+        if (!isMounted) return;
+
+        if (cloudSettings) setSettings(cloudSettings);
+        if (cloudOfficials.length > 0) setOfficials(cloudOfficials);
+        if (cloudDivisions.length > 0) setDivisions(cloudDivisions);
+        if (cloudUsers.length > 0) setUsers(cloudUsers);
+        if (cloudBank.length > 0) setBankAccounts(cloudBank);
+        if (cloudBranches.length > 0) setBranches(cloudBranches);
+        if (cloudCoa.length > 0) setCoaAccounts(cloudCoa);
+        setTransactions(cloudTrx);
+        setDonationEvents(cloudEvents);
+        setZiswafList(cloudZiswaf);
+        setDonors(cloudDonors);
+        setBudgets(cloudBudgets);
+      } catch (err) {
+        if (!isMounted) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+          setAuthError('Akun Google ini belum terdaftar sebagai administrator Yayasan Masjid Al Bilad.');
+        } else {
+          console.warn('Error loading from cloud:', err);
+        }
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [authReady, authUser]);
+
+  // Persist local cache only (never write to Firestore inside state effects)
+  useEffect(() => {
+    localStorage.setItem('al_bilad_transactions', JSON.stringify(transactions));
+  }, [transactions]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_budgets', JSON.stringify(budgets));
+  }, [budgets]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_donors', JSON.stringify(donors));
+  }, [donors]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_ziswaf', JSON.stringify(ziswafList));
+  }, [ziswafList]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_donation_events', JSON.stringify(donationEvents));
+  }, [donationEvents]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_notifications', JSON.stringify(notifications));
+  }, [notifications]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_settings', JSON.stringify(settings));
+  }, [settings]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_officials', JSON.stringify(officials));
+  }, [officials]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_divisions', JSON.stringify(divisions));
+  }, [divisions]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_users', JSON.stringify(users));
+  }, [users]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_bank_accounts', JSON.stringify(bankAccounts));
+  }, [bankAccounts]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_branches', JSON.stringify(branches));
+  }, [branches]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_coa_accounts', JSON.stringify(coaAccounts));
+  }, [coaAccounts]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_dark', darkMode ? 'true' : 'false');
+  }, [darkMode]);
+
+  const handleGoogleSignIn = async () => {
+    setIsSigningIn(true);
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.includes('popup-closed-by-user')) {
+        setAuthError('Gagal masuk dengan Google. Silakan coba lagi.');
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    await signOut(auth);
+  };
+
+  const persistWrite = (promise: Promise<void>) => {
+    if (!authUser) return;
+    promise.catch((err) => {
+      console.error('Gagal menyimpan ke Firestore:', err);
+    });
+  };
+
+  // Adjust unit filter if role is specific treasurer
+  useEffect(() => {
+    if (currentUserRole === 'Bendahara Masjid') setSelectedUnitFilter('masjid');
+    else if (currentUserRole === 'Bendahara TK') setSelectedUnitFilter('tk');
+    else if (currentUserRole === 'Bendahara Pesantren') setSelectedUnitFilter('pesantren');
+  }, [currentUserRole]);
+
+  // Calculate total balance across all active transactions
+  const totalIn = transactions.filter(t => t.type === 'in').reduce((sum, t) => sum + t.amount, 0);
+  const totalOut = transactions.filter(t => t.type === 'out').reduce((sum, t) => sum + t.amount, 0);
+  const totalBalance = totalIn - totalOut;
+
+  const handleSaveTransaction = (trx: Transaction) => {
+    let enforcedUnit = trx.unit;
+    if (currentUserRole === 'Bendahara Masjid') enforcedUnit = 'masjid';
+    else if (currentUserRole === 'Bendahara TK') enforcedUnit = 'tk';
+    else if (currentUserRole === 'Bendahara Pesantren') enforcedUnit = 'pesantren';
+
+    const finalTrx = { ...trx, unit: enforcedUnit };
+
+    if (editingTransaction) {
+      setTransactions(transactions.map(t => t.id === finalTrx.id ? finalTrx : t));
+      setEditingTransaction(null);
+    } else {
+      setTransactions([finalTrx, ...transactions]);
+      if (finalTrx.eventId && finalTrx.type === 'in') {
+        const targetEv = donationEvents.find(ev => ev.id === finalTrx.eventId);
+        if (targetEv) {
+          const updatedEv = { ...targetEv, collectedAmount: targetEv.collectedAmount + finalTrx.amount };
+          setDonationEvents(donationEvents.map(ev => ev.id === finalTrx.eventId ? updatedEv : ev));
+          persistWrite(saveDocument('donationEvents', updatedEv));
+        }
+      }
+    }
+    persistWrite(saveDocument('transactions', finalTrx));
+  };
+
+  const handleDeleteTransaction = (id: string) => {
+    setTransactions(transactions.filter(t => t.id !== id));
+    persistWrite(deleteDocument('transactions', id));
+  };
+
+  const handleClearTransactions = async () => {
+    if (!window.confirm('Apakah Anda yakin ingin mengosongkan seluruh data transaksi, ZISWAF, donatur, dan anggaran di database?')) return;
+    
+    try {
+      setIsLoading(true);
+      if (authUser) {
+        await Promise.all([
+          ...transactions.map(t => deleteDocument('transactions', t.id)),
+          ...ziswafList.map(z => deleteDocument('ziswafRecords', z.id)),
+          ...donationEvents.map(e => deleteDocument('donationEvents', e.id)),
+          ...donors.map(d => deleteDocument('donors', d.id)),
+          ...budgets.map(b => deleteDocument('budgetItems', b.id))
+        ]);
+      }
+
+      setTransactions([]);
+      setZiswafList([]);
+      setDonationEvents([]);
+      setDonors([]);
+      setBudgets([]);
+
+      localStorage.removeItem('al_bilad_transactions');
+      localStorage.removeItem('al_bilad_ziswaf');
+      localStorage.removeItem('al_bilad_donation_events');
+      localStorage.removeItem('al_bilad_donors');
+      localStorage.removeItem('al_bilad_budgets');
+
+      alert('Semua data transaksi di database berhasil dikosongkan.');
+    } catch (e) {
+      console.error('Error clearing transactions:', e);
+      alert('Terjadi kesalahan saat mengosongkan data.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetToSeed = async () => {
+    if (!window.confirm('Muat ulang data awal yayasan ke database?')) return;
+    try {
+      setIsLoading(true);
+      if (authUser) {
+        await Promise.all([
+          saveDocument('settings', INITIAL_FOUNDATION_SETTINGS, 'main'),
+          ...INITIAL_OFFICIALS.map(o => saveDocument('officials', o)),
+          ...INITIAL_DIVISIONS.map(d => saveDocument('divisions', d)),
+          ...INITIAL_USERS.map(u => saveDocument('users', u)),
+          ...INITIAL_BANK_ACCOUNTS.map(ba => saveDocument('bankAccounts', ba)),
+          ...INITIAL_BRANCHES.map(br => saveDocument('branches', br)),
+          ...INITIAL_TRANSACTIONS.map(t => saveDocument('transactions', t)),
+          ...INITIAL_BUDGETS.map(b => saveDocument('budgetItems', b)),
+          ...INITIAL_DONORS.map(d => saveDocument('donors', d)),
+          ...INITIAL_ZISWAF.map(z => saveDocument('ziswafRecords', z)),
+          ...INITIAL_DONATION_EVENTS.map(e => saveDocument('donationEvents', e)),
+          ...INITIAL_COA_ACCOUNTS.map(c => saveDocument('chartOfAccounts', c))
+        ]);
+      }
+      
+      setSettings(INITIAL_FOUNDATION_SETTINGS);
+      setOfficials(INITIAL_OFFICIALS);
+      setDivisions(INITIAL_DIVISIONS);
+      setUsers(INITIAL_USERS);
+      setBankAccounts(INITIAL_BANK_ACCOUNTS);
+      setBranches(INITIAL_BRANCHES);
+      setCoaAccounts(INITIAL_COA_ACCOUNTS);
+      setTransactions(INITIAL_TRANSACTIONS);
+      setBudgets(INITIAL_BUDGETS);
+      setDonors(INITIAL_DONORS);
+      setZiswafList(INITIAL_ZISWAF);
+      setDonationEvents(INITIAL_DONATION_EVENTS);
+      alert('Data awal yayasan berhasil dimuat ulang ke database.');
+    } catch (e) {
+      console.error('Error resetting seed data:', e);
+      alert('Terjadi kesalahan saat memuat ulang data awal.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleImportTransactions = (newTrx: Transaction[]) => {
+    setTransactions([...newTrx, ...transactions]);
+    newTrx.forEach(t => persistWrite(saveDocument('transactions', t)));
+  };
+
+  const handleEditTransaction = (trx: Transaction) => {
+    setEditingTransaction(trx);
+    setActiveTab('add-transaction');
+  };
+
+  const handleAddBudget = (bg: Budget) => {
+    setBudgets([bg, ...budgets]);
+    persistWrite(saveDocument('budgetItems', bg));
+  };
+
+  const handleDeleteBudget = (id: string) => {
+    setBudgets(budgets.filter(b => b.id !== id));
+    persistWrite(deleteDocument('budgetItems', id));
+  };
+
+  const handleAddDonor = (donor: Donor) => {
+    setDonors([donor, ...donors]);
+    persistWrite(saveDocument('donors', donor));
+  };
+
+  const handleAddZiswaf = (item: ZiswafRecord) => {
+    setZiswafList([item, ...ziswafList]);
+    persistWrite(saveDocument('ziswafRecords', item));
+  };
+
+  const handleDeleteZiswaf = (id: string) => {
+    setZiswafList(ziswafList.filter(z => z.id !== id));
+    persistWrite(deleteDocument('ziswafRecords', id));
+  };
+
+  const handleAddDonationEvent = (evt: DonationEvent) => {
+    setDonationEvents([evt, ...donationEvents]);
+    persistWrite(saveDocument('donationEvents', evt));
+  };
+
+  const handleDeleteDonationEvent = (id: string) => {
+    setDonationEvents(donationEvents.filter(e => e.id !== id));
+    persistWrite(deleteDocument('donationEvents', id));
+  };
+
+  const handleSaveCoaAccount = (acc: CoaAccount) => {
+    setCoaAccounts((prev) => {
+      const exists = prev.some((item) => item.id === acc.id);
+      return exists ? prev.map((item) => (item.id === acc.id ? acc : item)) : [acc, ...prev];
+    });
+    persistWrite(saveDocument('chartOfAccounts', acc));
+  };
+
+  const handleDeleteCoaAccount = (id: string) => {
+    setCoaAccounts((prev) => prev.filter((item) => item.id !== id));
+    persistWrite(deleteDocument('chartOfAccounts', id));
+  };
+
+  const handleSyncAllCoaToFirestore = async (): Promise<{ ok: boolean; count: number; error?: string }> => {
+    if (!authUser) {
+      return { ok: false, count: 0, error: 'Silakan masuk dengan akun Google administrator terlebih dahulu.' };
+    }
+    try {
+      await saveDocumentsBatch('chartOfAccounts', coaAccounts);
+      return { ok: true, count: coaAccounts.length };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        count: 0,
+        error: msg.includes('Missing or insufficient permissions')
+          ? 'Akun Google Anda tidak memiliki izin tulis ke Firestore.'
+          : 'Terjadi kesalahan saat menyimpan COA ke Firestore.',
+      };
+    }
+  };
+
+  const handleMarkNotificationRead = (id: string) => {
+    setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
+  };
+
+  if (!authReady || isLoading) {
+    return (
+      <div className="min-h-screen bg-emerald-950 flex flex-col items-center justify-center text-white p-6">
+        <div className="w-16 h-16 rounded-2xl bg-amber-500 flex items-center justify-center text-emerald-950 text-3xl font-black mb-4 animate-bounce shadow-xl">
+          🕌
+        </div>
+        <h2 className="text-xl font-bold font-serif mb-2">Yayasan Masjid Al Bilad</h2>
+        <p className="text-emerald-300 text-sm animate-pulse">Menghubungkan ke Database Cloud...</p>
+      </div>
+    );
+  }
+
+  if ((!authUser || authError) && activeTab !== 'public-portal') {
+    return (
+      <div className="min-h-screen bg-emerald-950 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-2xl border border-emerald-800/30 text-center space-y-6">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-emerald-950 text-3xl font-black mx-auto shadow-lg">
+            🕌
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">
+              {settings.name || 'Yayasan Masjid Al Bilad'}
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Masuk dengan akun Google resmi untuk mengakses dan menyinkronkan data keuangan ke Cloud Firestore.
+            </p>
+          </div>
+
+          {authError && (
+            <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl p-4 text-xs text-rose-700 dark:text-rose-300 space-y-2">
+              <p className="font-semibold">{authError}</p>
+              {authUser?.email && (
+                <p className="font-mono text-[11px] opacity-80">Akun aktif: {authUser.email}</p>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {authUser && authError ? (
+              <button
+                onClick={handleGoogleSignOut}
+                className="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-3.5 px-6 rounded-2xl shadow-lg transition cursor-pointer text-sm"
+              >
+                Ganti Akun Google
+              </button>
+            ) : (
+              <button
+                onClick={handleGoogleSignIn}
+                disabled={isSigningIn}
+                className="w-full bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold py-3.5 px-6 rounded-2xl shadow-lg transition cursor-pointer text-sm"
+              >
+                {isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}
+              </button>
+            )}
+
+            <button
+              onClick={() => setActiveTab('public-portal')}
+              className="w-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 font-semibold py-3 px-6 rounded-2xl transition cursor-pointer text-sm"
+            >
+              Buka Portal Donasi Publik
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen font-sans antialiased selection:bg-emerald-600 selection:text-white ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {/* Navbar */}
+      {activeTab !== 'public-portal' && (
+        <Navbar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          selectedUnitFilter={selectedUnitFilter}
+          setSelectedUnitFilter={setSelectedUnitFilter}
+          onOpenAddModal={() => {
+            setEditingTransaction(null);
+            setActiveTab('add-transaction');
+          }}
+          totalBalance={totalBalance}
+          notifications={notifications}
+          onMarkNotificationRead={handleMarkNotificationRead}
+          currentUserRole={currentUserRole}
+          setCurrentUserRole={setCurrentUserRole}
+          darkMode={darkMode}
+          setDarkMode={setDarkMode}
+          logoUrl={settings.logoUrl}
+          foundationName={settings.name}
+          authUserEmail={authUser?.email}
+          onSignIn={handleGoogleSignIn}
+          onSignOut={handleGoogleSignOut}
+        />
+      )}
+
+      {/* Main Content Container */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        {activeTab === 'dashboard' && (
+          <Dashboard
+            transactions={transactions}
+            selectedUnitFilter={selectedUnitFilter}
+            setActiveTab={setActiveTab}
+            onOpenAddModal={() => {
+              setEditingTransaction(null);
+              setActiveTab('add-transaction');
+            }}
+            onSelectTransaction={(trx) => setSelectedReceiptTransaction(trx)}
+          />
+        )}
+
+        {activeTab === 'transactions' && (
+          <TransactionsView
+            transactions={transactions}
+            selectedUnitFilter={selectedUnitFilter}
+            onOpenAddModal={() => {
+              setEditingTransaction(null);
+              setActiveTab('add-transaction');
+            }}
+            onEditTransaction={handleEditTransaction}
+            onDeleteTransaction={handleDeleteTransaction}
+            onSelectTransaction={(trx) => setSelectedReceiptTransaction(trx)}
+            onImportTransactions={handleImportTransactions}
+          />
+        )}
+
+        {activeTab === 'general-ledger' && (
+          <GeneralLedgerView
+            transactions={transactions}
+            coaAccounts={coaAccounts}
+            selectedUnitFilter={selectedUnitFilter}
+            settings={settings}
+            onSelectTransaction={(trx) => setSelectedReceiptTransaction(trx)}
+            initialAccountCode={selectedLedgerAccountCode}
+          />
+        )}
+
+        {activeTab === 'coa-consolidation' && (
+          <CoaConsolidationView
+            coaAccounts={coaAccounts}
+            transactions={transactions}
+            selectedUnitFilter={selectedUnitFilter}
+            settings={settings}
+            onSaveCoaAccount={handleSaveCoaAccount}
+            onDeleteCoaAccount={handleDeleteCoaAccount}
+            onSyncAllCoaToFirestore={handleSyncAllCoaToFirestore}
+            onNavigateToLedger={(accountCode) => {
+              setSelectedLedgerAccountCode(accountCode);
+              setActiveTab('general-ledger');
+            }}
+          />
+        )}
+
+        {activeTab === 'add-transaction' && (
+          <TransactionFormView
+            onSave={handleSaveTransaction}
+            onCancel={() => {
+              setEditingTransaction(null);
+              setActiveTab('transactions');
+            }}
+            initialData={editingTransaction}
+            donationEvents={donationEvents}
+          />
+        )}
+
+        {activeTab === 'ziswaf' && (
+          <ZiswafView
+            ziswafList={ziswafList}
+            onAddZiswaf={handleAddZiswaf}
+            onDeleteZiswaf={handleDeleteZiswaf}
+          />
+        )}
+
+        {activeTab === 'events' && (
+          <DonationEventsView
+            events={donationEvents}
+            onAddEvent={handleAddDonationEvent}
+            onDeleteEvent={handleDeleteDonationEvent}
+            transactions={transactions}
+          />
+        )}
+
+        {activeTab === 'units' && (
+          <UnitsView
+            transactions={transactions}
+            onSelectUnitFilter={(unit) => setSelectedUnitFilter(unit)}
+            setActiveTab={setActiveTab}
+          />
+        )}
+
+        {activeTab === 'budget' && (
+          <BudgetView
+            budgets={budgets}
+            transactions={transactions}
+            onAddBudget={handleAddBudget}
+            onDeleteBudget={handleDeleteBudget}
+          />
+        )}
+
+        {activeTab === 'reports' && (
+          <ReportsView transactions={transactions} />
+        )}
+
+        {activeTab === 'donors' && (
+          <DonorsView donors={donors} onAddDonor={handleAddDonor} />
+        )}
+
+        {activeTab === 'public-portal' && (
+          <PublicPortalView
+            donationEvents={donationEvents}
+            onPublicDonationSubmit={(trx, donor) => {
+              handleSaveTransaction(trx);
+              handleAddDonor(donor);
+            }}
+            onSwitchToAdmin={() => setActiveTab('dashboard')}
+            bankAccounts={bankAccounts}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsView
+            settings={settings}
+            onSaveSettings={(s) => {
+              setSettings(s);
+              persistWrite(saveDocument('settings', s, 'main'));
+            }}
+            officials={officials}
+            onSaveOfficial={(off) => {
+              setOfficials([off, ...officials]);
+              persistWrite(saveDocument('officials', off));
+            }}
+            onDeleteOfficial={(id) => {
+              setOfficials(officials.filter(o => o.id !== id));
+              persistWrite(deleteDocument('officials', id));
+            }}
+            divisions={divisions}
+            onSaveDivision={(div) => {
+              setDivisions([div, ...divisions]);
+              persistWrite(saveDocument('divisions', div));
+            }}
+            onDeleteDivision={(id) => {
+              setDivisions(divisions.filter(d => d.id !== id));
+              persistWrite(deleteDocument('divisions', id));
+            }}
+            users={users}
+            onSaveUser={(u) => {
+              setUsers([u, ...users]);
+              persistWrite(saveDocument('users', u));
+            }}
+            onDeleteUser={(id) => {
+              setUsers(users.filter(u => u.id !== id));
+              persistWrite(deleteDocument('users', id));
+            }}
+            bankAccounts={bankAccounts}
+            onSaveBankAccount={(acc) => {
+              setBankAccounts([acc, ...bankAccounts]);
+              persistWrite(saveDocument('bankAccounts', acc));
+            }}
+            onDeleteBankAccount={(id) => {
+              setBankAccounts(bankAccounts.filter(a => a.id !== id));
+              persistWrite(deleteDocument('bankAccounts', id));
+            }}
+            branches={branches}
+            onSaveBranch={(br) => {
+              setBranches([br, ...branches]);
+              persistWrite(saveDocument('branches', br));
+            }}
+            onDeleteBranch={(id) => {
+              setBranches(branches.filter(b => b.id !== id));
+              persistWrite(deleteDocument('branches', id));
+            }}
+            onClearTransactions={handleClearTransactions}
+            onResetToSeed={handleResetToSeed}
+          />
+        )}
+      </main>
+
+      {/* Modals */}
+      <ReceiptModal
+        transaction={selectedReceiptTransaction}
+        onClose={() => setSelectedReceiptTransaction(null)}
+      />
+    </div>
+  );
+}

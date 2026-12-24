@@ -1,0 +1,158 @@
+export type UnitType = 'masjid' | 'tk' | 'pesantren' | 'yayasan';
+
+export type TransactionType = 'in' | 'out';
+
+export type UserRole = 'Super Admin' | 'Bendahara Masjid' | 'Bendahara TK' | 'Bendahara Pesantren';
+
+export interface Transaction {
+  id: string;
+  unit: UnitType;
+  type: TransactionType;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  category: string;
+  description: string;
+  donorOrRecipient: string;
+  paymentMethod: 'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas';
+  receiptNumber?: string;
+  eventId?: string;
+}
+
+export interface Budget {
+  id: string;
+  unit: UnitType;
+  category: string;
+  allocated: number;
+  period: string; // YYYY-MM
+}
+
+export interface Donor {
+  id: string;
+  name: string;
+  phone: string;
+  unit: UnitType;
+  totalDonated: number;
+  lastDonationDate: string;
+}
+
+export interface DonationEvent {
+  id: string;
+  title: string;
+  unit: UnitType;
+  targetAmount: number;
+  collectedAmount: number;
+  startDate: string;
+  endDate: string;
+  status: 'Aktif' | 'Selesai' | 'Akan Datang';
+  description: string;
+  flyerUrl?: string;
+}
+
+export interface UnitInfo {
+  id: UnitType;
+  name: string;
+  shortName: string;
+  description: string;
+  leader: string;
+  iconName: string;
+  color: string;
+  badgeColor: string;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  message: string;
+  date: string;
+  read: boolean;
+  type: 'budget' | 'transaction' | 'system';
+}
+
+export interface ZiswafRecord {
+  id: string;
+  type: 'Zakat' | 'Infaq' | 'Shadaqah' | 'Wakaf';
+  unit: UnitType;
+  donorName: string;
+  amount: number;
+  date: string;
+  beneficiaryOrPurpose: string;
+  status: 'Diterima' | 'Disalurkan';
+}
+
+export interface FoundationOfficial {
+  id: string;
+  position: string;
+  name: string;
+  phone: string;
+  unit: string;
+}
+
+export interface FoundationDivision {
+  id: string;
+  unit: UnitType;
+  code: string;
+  name: string;
+  head: string;
+  description: string;
+}
+
+export interface SystemUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  unit: UnitType | 'all';
+  status: 'Aktif' | 'Nonaktif';
+}
+
+export interface FoundationSettings {
+  id?: string;
+  name: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  establishedYear: string;
+  vision: string;
+  logoUrl?: string;
+}
+
+export interface BankAccount {
+  id: string;
+  unit: UnitType;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  qrCodeUrl?: string;
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
+  manager: string;
+  status: 'Pusat' | 'Cabang Utama' | 'Cabang Pembantu';
+}
+
+export type CoaCategoryGroup = 'aset' | 'liabilitas' | 'aset_neto' | 'pendapatan' | 'beban';
+
+export type CoaNormalBalance = 'debit' | 'kredit';
+
+export interface CoaAccount {
+  id: string;
+  code: string;
+  name: string;
+  group: CoaCategoryGroup;
+  normalBalance: CoaNormalBalance;
+  unit: UnitType;
+  consolidationCode: string;
+  consolidationName: string;
+  mappedCategory?: string;
+  mappedPaymentMethod?: 'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas';
+  isInterUnitElimination?: boolean;
+  openingBalance: number;
+  status: 'Aktif' | 'Nonaktif';
+}
+
