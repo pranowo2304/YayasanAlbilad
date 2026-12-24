@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserRole, UnitType, BankAccount, Branch } from '../types';
 import { UNITS_DATA } from '../data/seedData';
-import { Building, Users, Shield, Save, Plus, Trash2, Check, Award, Upload, GitBranch, CreditCard, Network, Database } from 'lucide-react';
+import { Building, Shield, Save, Plus, Trash2, Edit3, Check, Award, Upload, GitBranch, CreditCard, Database } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: FoundationSettings;
@@ -52,7 +52,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [formData, setFormData] = useState<FoundationSettings>(settings);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  useEffect(() => {
+    setFormData(settings);
+  }, [settings]);
+
   // Official Form State
+  const [editingOfficialId, setEditingOfficialId] = useState<string | null>(null);
   const [officialName, setOfficialName] = useState('');
   const [officialPosition, setOfficialPosition] = useState('');
   const [officialPhone, setOfficialPhone] = useState('');
@@ -60,6 +65,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isOfficialModalOpen, setIsOfficialModalOpen] = useState(false);
 
   // Division Form State
+  const [editingDivisionId, setEditingDivisionId] = useState<string | null>(null);
   const [divCode, setDivCode] = useState('');
   const [divName, setDivName] = useState('');
   const [divHead, setDivHead] = useState('');
@@ -68,13 +74,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isDivisionModalOpen, setIsDivisionModalOpen] = useState(false);
 
   // User Form State
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
   const [userRole, setUserRole] = useState<UserRole>('Super Admin');
   const [userUnit, setUserUnit] = useState<UnitType | 'all'>('all');
+  const [userStatus, setUserStatus] = useState<'Aktif' | 'Nonaktif'>('Aktif');
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
 
   // Bank Account Form State
+  const [editingBankId, setEditingBankId] = useState<string | null>(null);
   const [bankName, setBankName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [accountHolder, setAccountHolder] = useState('');
@@ -89,6 +98,123 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [branchManager, setBranchManager] = useState('');
   const [branchStatus, setBranchStatus] = useState<'Pusat' | 'Cabang Utama' | 'Cabang Pembantu'>('Cabang Utama');
   const [isBranchModalOpen, setIsBranchModalOpen] = useState(false);
+
+  const openAddOfficial = () => {
+    setEditingOfficialId(null);
+    setOfficialName('');
+    setOfficialPosition('');
+    setOfficialPhone('');
+    setOfficialUnit('yayasan');
+    setIsOfficialModalOpen(true);
+  };
+
+  const openEditOfficial = (off: FoundationOfficial) => {
+    setEditingOfficialId(off.id);
+    setOfficialName(off.name);
+    setOfficialPosition(off.position);
+    setOfficialPhone(off.phone === '-' ? '' : off.phone);
+    setOfficialUnit(off.unit || 'yayasan');
+    setIsOfficialModalOpen(true);
+  };
+
+  const closeOfficialForm = () => {
+    setEditingOfficialId(null);
+    setOfficialName('');
+    setOfficialPosition('');
+    setOfficialPhone('');
+    setOfficialUnit('yayasan');
+    setIsOfficialModalOpen(false);
+  };
+
+  const openAddDivision = () => {
+    setEditingDivisionId(null);
+    setDivCode('');
+    setDivName('');
+    setDivHead('');
+    setDivUnit('masjid');
+    setDivDesc('');
+    setIsDivisionModalOpen(true);
+  };
+
+  const openEditDivision = (div: FoundationDivision) => {
+    setEditingDivisionId(div.id);
+    setDivCode(div.code);
+    setDivName(div.name);
+    setDivHead(div.head === 'Belum ditentukan' ? '' : div.head);
+    setDivUnit(div.unit);
+    setDivDesc(div.description === '-' ? '' : div.description);
+    setIsDivisionModalOpen(true);
+  };
+
+  const closeDivisionForm = () => {
+    setEditingDivisionId(null);
+    setDivCode('');
+    setDivName('');
+    setDivHead('');
+    setDivUnit('masjid');
+    setDivDesc('');
+    setIsDivisionModalOpen(false);
+  };
+
+  const openAddUser = () => {
+    setEditingUserId(null);
+    setUserName('');
+    setUserEmail('');
+    setUserRole('Super Admin');
+    setUserUnit('all');
+    setUserStatus('Aktif');
+    setIsUserModalOpen(true);
+  };
+
+  const openEditUser = (usr: SystemUser) => {
+    setEditingUserId(usr.id);
+    setUserName(usr.name);
+    setUserEmail(usr.email);
+    setUserRole(usr.role);
+    setUserUnit(usr.unit);
+    setUserStatus(usr.status);
+    setIsUserModalOpen(true);
+  };
+
+  const closeUserForm = () => {
+    setEditingUserId(null);
+    setUserName('');
+    setUserEmail('');
+    setUserRole('Super Admin');
+    setUserUnit('all');
+    setUserStatus('Aktif');
+    setIsUserModalOpen(false);
+  };
+
+  const openAddBank = () => {
+    setEditingBankId(null);
+    setBankName('');
+    setAccountNumber('');
+    setAccountHolder('');
+    setBankUnit('masjid');
+    setQrCodeUrl('');
+    setIsBankModalOpen(true);
+  };
+
+  const openEditBank = (acc: BankAccount) => {
+    setEditingBankId(acc.id);
+    setBankName(acc.bankName);
+    setAccountNumber(acc.accountNumber);
+    setAccountHolder(acc.accountHolder);
+    setBankUnit(acc.unit);
+    setQrCodeUrl(acc.qrCodeUrl || '');
+    setIsBankModalOpen(true);
+  };
+
+  const closeBankForm = () => {
+    setEditingBankId(null);
+    setBankName('');
+    setAccountNumber('');
+    setAccountHolder('');
+    setBankUnit('masjid');
+    setQrCodeUrl('');
+    setIsBankModalOpen(false);
+  };
 
   const handleBranchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,20 +238,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleBankAccountSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bankName || !accountNumber) return;
-    const newAcc: BankAccount = {
-      id: `BA-${Date.now().toString().slice(-4)}`,
+    const savedAcc: BankAccount = {
+      id: editingBankId || `BA-${Date.now().toString().slice(-4)}`,
       unit: bankUnit,
-      bankName,
-      accountNumber,
-      accountHolder: accountHolder || 'Yayasan Masjid Al Bilad',
+      bankName: bankName.trim(),
+      accountNumber: accountNumber.trim(),
+      accountHolder: accountHolder.trim() || 'Yayasan Masjid Al Bilad',
       qrCodeUrl: qrCodeUrl || undefined
     };
-    onSaveBankAccount(newAcc);
-    setBankName('');
-    setAccountNumber('');
-    setAccountHolder('');
-    setQrCodeUrl('');
-    setIsBankModalOpen(false);
+    onSaveBankAccount(savedAcc);
+    closeBankForm();
+  };
+
+  const handleQrisUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (uploadEvent) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        const MAX_SIZE = 320;
+        if (width > height) {
+          if (width > MAX_SIZE) {
+            height *= MAX_SIZE / width;
+            width = MAX_SIZE;
+          }
+        } else {
+          if (height > MAX_SIZE) {
+            width *= MAX_SIZE / height;
+            height = MAX_SIZE;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, width, height);
+        setQrCodeUrl(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = uploadEvent.target?.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSettingsSubmit = (e: React.FormEvent) => {
@@ -173,54 +328,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleOfficialSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!officialName || !officialPosition) return;
-    const newOff: FoundationOfficial = {
-      id: `OFF-${Date.now().toString().slice(-4)}`,
-      name: officialName,
-      position: officialPosition,
-      phone: officialPhone || '-',
+    const savedOff: FoundationOfficial = {
+      id: editingOfficialId || `OFF-${Date.now().toString().slice(-4)}`,
+      name: officialName.trim(),
+      position: officialPosition.trim(),
+      phone: officialPhone.trim() || '-',
       unit: officialUnit
     };
-    onSaveOfficial(newOff);
-    setOfficialName('');
-    setOfficialPosition('');
-    setOfficialPhone('');
-    setIsOfficialModalOpen(false);
+    onSaveOfficial(savedOff);
+    closeOfficialForm();
   };
 
   const handleDivisionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!divName || !divCode) return;
-    const newDiv: FoundationDivision = {
-      id: `DIV-${Date.now().toString().slice(-4)}`,
+    const savedDiv: FoundationDivision = {
+      id: editingDivisionId || `DIV-${Date.now().toString().slice(-4)}`,
       unit: divUnit,
-      code: divCode,
-      name: divName,
-      head: divHead || 'Belum ditentukan',
-      description: divDesc || '-'
+      code: divCode.trim().toUpperCase(),
+      name: divName.trim(),
+      head: divHead.trim() || 'Belum ditentukan',
+      description: divDesc.trim() || '-'
     };
-    onSaveDivision(newDiv);
-    setDivCode('');
-    setDivName('');
-    setDivHead('');
-    setDivDesc('');
-    setIsDivisionModalOpen(false);
+    onSaveDivision(savedDiv);
+    closeDivisionForm();
   };
 
   const handleUserSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!userName || !userEmail) return;
-    const newUser: SystemUser = {
-      id: `USR-${Date.now().toString().slice(-4)}`,
-      name: userName,
-      email: userEmail,
+    const savedUser: SystemUser = {
+      id: editingUserId || `USR-${Date.now().toString().slice(-4)}`,
+      name: userName.trim(),
+      email: userEmail.trim(),
       role: userRole,
       unit: userUnit,
-      status: 'Aktif'
+      status: userStatus
     };
-    onSaveUser(newUser);
-    setUserName('');
-    setUserEmail('');
-    setIsUserModalOpen(false);
+    onSaveUser(savedUser);
+    closeUserForm();
   };
 
   return (
@@ -437,7 +583,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs text-slate-500 dark:text-slate-400">Daftar pimpinan dan penanggung jawab unit lembaga Al Bilad</p>
             </div>
             <button
-              onClick={() => setIsOfficialModalOpen(true)}
+              onClick={openAddOfficial}
               className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
             >
               <Plus className="w-4 h-4" />
@@ -446,8 +592,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {isOfficialModalOpen && (
-            <form onSubmit={handleOfficialSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-emerald-100 dark:border-emerald-900 space-y-4">
-              <h4 className="font-bold text-slate-800 dark:text-white">Form Tambah Pejabat / Pimpinan</h4>
+            <form onSubmit={handleOfficialSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border-2 border-emerald-200 dark:border-emerald-800 space-y-4">
+              <h4 className="font-bold text-slate-800 dark:text-white">
+                {editingOfficialId ? 'Edit Data Pejabat / Pimpinan' : 'Form Tambah Pejabat / Pimpinan'}
+              </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Jabatan / Posisi</label>
@@ -498,17 +646,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex justify-end space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsOfficialModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold"
+                  onClick={closeOfficialForm}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Simpan Pejabat</span>
+                  <span>{editingOfficialId ? 'Simpan Perubahan' : 'Simpan Pejabat'}</span>
                 </button>
               </div>
             </form>
@@ -517,20 +665,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {officials.map((off) => {
               const unitInfo = UNITS_DATA.find(u => u.id === off.unit);
+              const isEditingThis = editingOfficialId === off.id && isOfficialModalOpen;
               return (
-                <div key={off.id} className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+                <div
+                  key={off.id}
+                  className={`bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border flex flex-col justify-between transition ${
+                    isEditingThis
+                      ? 'border-amber-400 ring-2 ring-amber-400/30'
+                      : 'border-slate-100 dark:border-slate-800'
+                  }`}
+                >
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${unitInfo?.badgeColor || 'bg-teal-100 text-teal-800'}`}>
                         {unitInfo?.shortName || 'Yayasan Pusat'}
                       </span>
-                      <button
-                        onClick={() => onDeleteOfficial(off.id)}
-                        className="text-slate-400 hover:text-rose-600 p-1"
-                        title="Hapus Pejabat"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center space-x-1">
+                        <button
+                          onClick={() => openEditOfficial(off)}
+                          className="text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 p-1.5 rounded-lg transition cursor-pointer"
+                          title="Edit Pejabat"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => onDeleteOfficial(off.id)}
+                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1.5 rounded-lg transition cursor-pointer"
+                          title="Hapus Pejabat"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                     <p className="text-xs text-slate-400 font-medium uppercase tracking-wider">{off.position}</p>
                     <h4 className="font-bold text-slate-900 dark:text-white text-lg mt-1">{off.name}</h4>
@@ -555,7 +720,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs text-slate-500 dark:text-slate-400">Pengelolaan struktur bidang dan divisi operasional masjid, TK, dan pesantren</p>
             </div>
             <button
-              onClick={() => setIsDivisionModalOpen(true)}
+              onClick={openAddDivision}
               className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
             >
               <Plus className="w-4 h-4" />
@@ -564,8 +729,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {isDivisionModalOpen && (
-            <form onSubmit={handleDivisionSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-emerald-100 dark:border-emerald-900 space-y-4">
-              <h4 className="font-bold text-slate-800 dark:text-white">Form Tambah Divisi / Bidang</h4>
+            <form onSubmit={handleDivisionSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border-2 border-emerald-200 dark:border-emerald-800 space-y-4">
+              <h4 className="font-bold text-slate-800 dark:text-white">
+                {editingDivisionId ? 'Edit Data Divisi / Bidang' : 'Form Tambah Divisi / Bidang'}
+              </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Kode Divisi</label>
@@ -626,17 +793,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex justify-end space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsDivisionModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold"
+                  onClick={closeDivisionForm}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Simpan Divisi</span>
+                  <span>{editingDivisionId ? 'Simpan Perubahan' : 'Simpan Divisi'}</span>
                 </button>
               </div>
             </form>
@@ -645,18 +812,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {divisions.map((div) => {
               const unitInfo = UNITS_DATA.find(u => u.id === div.unit);
+              const isEditingThis = editingDivisionId === div.id && isDivisionModalOpen;
               return (
-                <div key={div.id} className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+                <div
+                  key={div.id}
+                  className={`bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border flex flex-col justify-between transition ${
+                    isEditingThis
+                      ? 'border-amber-400 ring-2 ring-amber-400/30'
+                      : 'border-slate-100 dark:border-slate-800'
+                  }`}
+                >
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${unitInfo?.badgeColor || 'bg-slate-100 text-slate-800'}`}>
                         {unitInfo?.shortName || div.unit}
                       </span>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-xs font-mono font-bold text-slate-400">{div.code}</span>
+                      <div className="flex items-center space-x-1">
+                        <span className="text-xs font-mono font-bold text-slate-400 mr-1">{div.code}</span>
+                        <button
+                          onClick={() => openEditDivision(div)}
+                          className="text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 p-1.5 rounded-lg transition cursor-pointer"
+                          title="Edit Divisi"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => onDeleteDivision(div.id)}
-                          className="text-slate-400 hover:text-rose-600 p-1"
+                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1.5 rounded-lg transition cursor-pointer"
                           title="Hapus Divisi"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -686,7 +868,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs text-slate-500 dark:text-slate-400">Pengelolaan hak akses administrator, bendahara yayasan, dan bendahara unit lembaga</p>
             </div>
             <button
-              onClick={() => setIsUserModalOpen(true)}
+              onClick={openAddUser}
               className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
             >
               <Plus className="w-4 h-4" />
@@ -695,9 +877,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {isUserModalOpen && (
-            <form onSubmit={handleUserSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-emerald-100 dark:border-emerald-900 space-y-4">
-              <h4 className="font-bold text-slate-800 dark:text-white">Form Tambah Master User</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <form onSubmit={handleUserSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border-2 border-emerald-200 dark:border-emerald-800 space-y-4">
+              <h4 className="font-bold text-slate-800 dark:text-white">
+                {editingUserId ? 'Edit Master User & Role' : 'Form Tambah Master User'}
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Nama Lengkap</label>
                   <input
@@ -737,30 +921,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Unit Akses</label>
                   <select
                     value={userUnit}
-                    onChange={(e) => setUserUnit(e.target.value as any)}
+                    onChange={(e) => setUserUnit(e.target.value as UnitType | 'all')}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-800 dark:text-slate-100"
                   >
                     <option value="all">Semua Unit (Yayasan Pusat)</option>
+                    <option value="yayasan">Yayasan Pusat</option>
                     <option value="masjid">Masjid Al Bilad</option>
                     <option value="tk">TK Islam Al Bilad</option>
                     <option value="pesantren">Pesantren Islam Al Bilad</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Status</label>
+                  <select
+                    value={userStatus}
+                    onChange={(e) => setUserStatus(e.target.value as 'Aktif' | 'Nonaktif')}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-800 dark:text-slate-100"
+                  >
+                    <option value="Aktif">Aktif</option>
+                    <option value="Nonaktif">Nonaktif</option>
                   </select>
                 </div>
               </div>
               <div className="flex justify-end space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsUserModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold"
+                  onClick={closeUserForm}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Simpan User</span>
+                  <span>{editingUserId ? 'Simpan Perubahan' : 'Simpan User'}</span>
                 </button>
               </div>
             </form>
@@ -779,36 +975,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                  {users.map((usr) => (
-                    <tr key={usr.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900 dark:text-white">{usr.name}</div>
-                        <div className="text-xs text-slate-400 font-mono">{usr.email}</div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
-                          {usr.role}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300 uppercase text-xs">
-                        {usr.unit}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
-                          {usr.status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <button
-                          onClick={() => onDeleteUser(usr.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                          title="Hapus User"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {users.map((usr) => {
+                    const isEditingThis = editingUserId === usr.id && isUserModalOpen;
+                    return (
+                      <tr
+                        key={usr.id}
+                        className={`transition ${
+                          isEditingThis
+                            ? 'bg-amber-50/70 dark:bg-amber-950/20'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-slate-900 dark:text-white">{usr.name}</div>
+                          <div className="text-xs text-slate-400 font-mono">{usr.email}</div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
+                            {usr.role}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300 uppercase text-xs">
+                          {usr.unit}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${
+                              usr.status === 'Aktif'
+                                ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
+                                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            {usr.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="inline-flex items-center space-x-1">
+                            <button
+                              onClick={() => openEditUser(usr)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition cursor-pointer"
+                              title="Edit User"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => onDeleteUser(usr.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                              title="Hapus User"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -825,7 +1046,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs text-slate-500 dark:text-slate-400">Pengelolaan nomor rekening transfer & QRIS untuk Masjid, TK, Pesantren, dan Yayasan Pusat</p>
             </div>
             <button
-              onClick={() => setIsBankModalOpen(true)}
+              onClick={openAddBank}
               className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
             >
               <Plus className="w-4 h-4" />
@@ -834,8 +1055,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {isBankModalOpen && (
-            <form onSubmit={handleBankAccountSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-emerald-100 dark:border-emerald-900 space-y-4">
-              <h4 className="font-bold text-slate-800 dark:text-white">Form Tambah Nomor Rekening Bank</h4>
+            <form onSubmit={handleBankAccountSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border-2 border-emerald-200 dark:border-emerald-800 space-y-4">
+              <h4 className="font-bold text-slate-800 dark:text-white">
+                {editingBankId ? 'Edit Nomor Rekening Bank' : 'Form Tambah Nomor Rekening Bank'}
+              </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Unit Lembaga</label>
@@ -883,20 +1106,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </div>
               </div>
+
+              {/* Optional QRIS Upload */}
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <label className="inline-flex items-center space-x-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold px-3.5 py-2 rounded-xl text-xs transition cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{qrCodeUrl ? 'Ganti Gambar QRIS' : 'Unggah Gambar QRIS (Opsional)'}</span>
+                  <input type="file" accept="image/*" onChange={handleQrisUpload} className="hidden" />
+                </label>
+                {qrCodeUrl && (
+                  <div className="flex items-center space-x-3">
+                    <img src={qrCodeUrl} alt="Preview QRIS" className="h-12 w-12 object-contain rounded-lg border border-slate-200 dark:border-slate-700 bg-white" />
+                    <button
+                      type="button"
+                      onClick={() => setQrCodeUrl('')}
+                      className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
+                    >
+                      Hapus QRIS
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsBankModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold"
+                  onClick={closeBankForm}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow flex items-center space-x-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Simpan Rekening</span>
+                  <span>{editingBankId ? 'Simpan Perubahan' : 'Simpan Rekening'}</span>
                 </button>
               </div>
             </form>
@@ -905,26 +1150,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {bankAccounts.map((acc) => {
               const unitInfo = UNITS_DATA.find(u => u.id === acc.unit);
+              const isEditingThis = editingBankId === acc.id && isBankModalOpen;
               return (
-                <div key={acc.id} className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between relative overflow-hidden">
+                <div
+                  key={acc.id}
+                  className={`bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm border flex flex-col justify-between relative overflow-hidden transition ${
+                    isEditingThis
+                      ? 'border-amber-400 ring-2 ring-amber-400/30'
+                      : 'border-slate-100 dark:border-slate-800'
+                  }`}
+                >
                   <div className="absolute top-0 left-0 right-0 h-1.5 bg-emerald-600"></div>
                   <div>
                     <div className="flex items-center justify-between mb-4">
                       <span className={`text-xs px-3 py-1 rounded-full font-semibold ${unitInfo?.badgeColor}`}>
                         {unitInfo?.name}
                       </span>
-                      <button
-                        onClick={() => onDeleteBankAccount(acc.id)}
-                        className="text-slate-400 hover:text-rose-600 p-1"
-                        title="Hapus Rekening"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center space-x-1">
+                        <button
+                          onClick={() => openEditBank(acc)}
+                          className="text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 p-1.5 rounded-lg transition cursor-pointer"
+                          title="Edit Rekening"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => onDeleteBankAccount(acc.id)}
+                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1.5 rounded-lg transition cursor-pointer"
+                          title="Hapus Rekening"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">{acc.bankName}</p>
-                      <p className="text-2xl font-mono font-bold text-slate-900 dark:text-white tracking-wider">{acc.accountNumber}</p>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">a.n. <strong className="text-slate-900 dark:text-white">{acc.accountHolder}</strong></p>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-2">
+                        <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">{acc.bankName}</p>
+                        <p className="text-2xl font-mono font-bold text-slate-900 dark:text-white tracking-wider">{acc.accountNumber}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">a.n. <strong className="text-slate-900 dark:text-white">{acc.accountHolder}</strong></p>
+                      </div>
+                      {acc.qrCodeUrl && (
+                        <img
+                          src={acc.qrCodeUrl}
+                          alt={`QRIS ${acc.bankName}`}
+                          className="h-16 w-16 object-contain rounded-xl border border-slate-200 dark:border-slate-700 bg-white shrink-0"
+                        />
+                      )}
                     </div>
                   </div>
                 </div>

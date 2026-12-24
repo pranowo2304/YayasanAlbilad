@@ -724,47 +724,67 @@ export default function App() {
             }}
             officials={officials}
             onSaveOfficial={(off) => {
-              setOfficials([off, ...officials]);
+              setOfficials((prev) =>
+                prev.some((o) => o.id === off.id)
+                  ? prev.map((o) => (o.id === off.id ? off : o))
+                  : [off, ...prev]
+              );
               persistWrite(saveDocument('officials', off));
             }}
             onDeleteOfficial={(id) => {
-              setOfficials(officials.filter(o => o.id !== id));
+              setOfficials((prev) => prev.filter((o) => o.id !== id));
               persistWrite(deleteDocument('officials', id));
             }}
             divisions={divisions}
             onSaveDivision={(div) => {
-              setDivisions([div, ...divisions]);
+              setDivisions((prev) =>
+                prev.some((d) => d.id === div.id)
+                  ? prev.map((d) => (d.id === div.id ? div : d))
+                  : [div, ...prev]
+              );
               persistWrite(saveDocument('divisions', div));
             }}
             onDeleteDivision={(id) => {
-              setDivisions(divisions.filter(d => d.id !== id));
+              setDivisions((prev) => prev.filter((d) => d.id !== id));
               persistWrite(deleteDocument('divisions', id));
             }}
             users={users}
             onSaveUser={(u) => {
-              setUsers([u, ...users]);
+              setUsers((prev) =>
+                prev.some((usr) => usr.id === u.id)
+                  ? prev.map((usr) => (usr.id === u.id ? u : usr))
+                  : [u, ...prev]
+              );
               persistWrite(saveDocument('users', u));
             }}
             onDeleteUser={(id) => {
-              setUsers(users.filter(u => u.id !== id));
+              setUsers((prev) => prev.filter((u) => u.id !== id));
               persistWrite(deleteDocument('users', id));
             }}
             bankAccounts={bankAccounts}
             onSaveBankAccount={(acc) => {
-              setBankAccounts([acc, ...bankAccounts]);
+              setBankAccounts((prev) =>
+                prev.some((a) => a.id === acc.id)
+                  ? prev.map((a) => (a.id === acc.id ? acc : a))
+                  : [acc, ...prev]
+              );
               persistWrite(saveDocument('bankAccounts', acc));
             }}
             onDeleteBankAccount={(id) => {
-              setBankAccounts(bankAccounts.filter(a => a.id !== id));
+              setBankAccounts((prev) => prev.filter((a) => a.id !== id));
               persistWrite(deleteDocument('bankAccounts', id));
             }}
             branches={branches}
             onSaveBranch={(br) => {
-              setBranches([br, ...branches]);
+              setBranches((prev) =>
+                prev.some((b) => b.id === br.id)
+                  ? prev.map((b) => (b.id === br.id ? br : b))
+                  : [br, ...prev]
+              );
               persistWrite(saveDocument('branches', br));
             }}
             onDeleteBranch={(id) => {
-              setBranches(branches.filter(b => b.id !== id));
+              setBranches((prev) => prev.filter((b) => b.id !== id));
               persistWrite(deleteDocument('branches', id));
             }}
             onClearTransactions={handleClearTransactions}

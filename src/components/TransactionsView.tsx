@@ -12,7 +12,6 @@ import {
   Calendar,
   X,
   Upload,
-  Layers,
   Check,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
@@ -48,7 +47,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [quickCoaMode, setQuickCoaMode] = useState(false);
   const [editingCoaRowId, setEditingCoaRowId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -184,21 +182,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
         <div className="flex items-center gap-2.5 w-full sm:w-auto flex-wrap">
           <button
-            onClick={() => {
-              setQuickCoaMode((v) => !v);
-              setEditingCoaRowId(null);
-            }}
-            className={`flex-1 sm:flex-none font-semibold px-4 py-2.5 rounded-xl border transition flex items-center justify-center space-x-2 cursor-pointer text-sm ${
-              quickCoaMode
-                ? 'bg-emerald-900 text-amber-300 border-emerald-800 shadow'
-                : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-            }`}
-            title="Aktifkan mode input cepat COA langsung di tabel transaksi"
-          >
-            <Layers className="w-4 h-4" />
-            <span>{quickCoaMode ? 'Selesai Input COA' : 'Input COA Cepat'}</span>
-          </button>
-          <button
             onClick={() => setIsImportModalOpen(true)}
             className="flex-1 sm:flex-none bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300 font-semibold px-4 py-2.5 rounded-xl border border-teal-200 dark:border-teal-800 transition flex items-center justify-center space-x-2 cursor-pointer text-sm"
             title="Import Rekening Koran"
@@ -222,24 +205,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </button>
         </div>
       </div>
-
-      {quickCoaMode && (
-        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-4 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-3">
-          <div className="flex items-center space-x-2.5">
-            <Layers className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-            <span>
-              <strong>Mode Input COA Cepat aktif:</strong> Ubah akun COA Pos maupun COA Kas/Bank langsung pada setiap baris transaksi di bawah — perubahan langsung tersimpan ke Firestore dan memperbarui Buku Besar & Konsolidasi.
-            </span>
-          </div>
-          <button
-            onClick={() => setQuickCoaMode(false)}
-            className="px-3 py-1 rounded-lg bg-emerald-700 text-white font-bold text-xs cursor-pointer shrink-0 flex items-center space-x-1"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span>Selesai</span>
-          </button>
-        </div>
-      )}
 
       {/* Filter & Search Bar */}
       <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 space-y-4">
@@ -371,7 +336,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   trx.paymentMethod,
                   trx.cashCoaCode
                 );
-                const isRowEditingCoa = quickCoaMode || editingCoaRowId === trx.id;
+                const isRowEditingCoa = editingCoaRowId === trx.id;
                 const primaryGroup = trx.type === 'in' ? 'pendapatan' : 'beban';
                 const unitPrimary = nonCashCoaOptions.filter(
                   (a) => a.unit === trx.unit && a.group === primaryGroup
@@ -447,15 +412,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                 </option>
                               ))}
                             </select>
-                            {!quickCoaMode && (
-                              <button
-                                onClick={() => setEditingCoaRowId(null)}
-                                className="p-1 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 cursor-pointer"
-                                title="Selesai edit COA baris ini"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                            <button
+                              onClick={() => setEditingCoaRowId(null)}
+                              className="p-1 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 cursor-pointer"
+                              title="Selesai edit COA baris ini"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
                       ) : (
