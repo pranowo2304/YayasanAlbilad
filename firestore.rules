@@ -51,7 +51,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'unit', 'type', 'date', 'amount', 'category',
           'description', 'donorOrRecipient', 'paymentMethod',
-          'receiptNumber', 'eventId'
+          'receiptNumber', 'eventId', 'coaCode', 'cashCoaCode'
         ]) &&
         data.id == docId &&
         isValidUnit(data.unit) &&
@@ -63,7 +63,9 @@ service cloud.firestore {
         data.donorOrRecipient is string && data.donorOrRecipient.size() <= 150 &&
         data.paymentMethod is string && data.paymentMethod in ['Tunai', 'Transfer Bank', 'QRIS', 'Kas'] &&
         isValidOptionalString(data, 'receiptNumber', 80) &&
-        isValidOptionalString(data, 'eventId', 128);
+        isValidOptionalString(data, 'eventId', 128) &&
+        isValidOptionalString(data, 'coaCode', 32) &&
+        isValidOptionalString(data, 'cashCoaCode', 32);
     }
 
     function isValidBudgetItem(data, docId) {
@@ -256,7 +258,7 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'unit', 'type', 'date', 'amount', 'category',
           'description', 'donorOrRecipient', 'paymentMethod',
-          'receiptNumber', 'eventId'
+          'receiptNumber', 'eventId', 'coaCode', 'cashCoaCode'
         ]);
       allow delete: if isVerified() && isValidId(transactionId) && isAdmin();
     }

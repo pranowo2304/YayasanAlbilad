@@ -16,6 +16,8 @@ export interface Transaction {
   paymentMethod: 'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas';
   receiptNumber?: string;
   eventId?: string;
+  coaCode?: string;
+  cashCoaCode?: string;
 }
 
 export interface Budget {

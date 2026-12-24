@@ -1053,8 +1053,17 @@ export function resolveChartOfAccounts(
   transactions: Transaction[]
 ): {
   accounts: CoaAccount[];
-  getCashAccount: (unit: UnitType, method: Transaction['paymentMethod']) => CoaAccount;
-  getCategoryAccount: (unit: UnitType, type: 'in' | 'out', category: string) => CoaAccount;
+  getCashAccount: (
+    unit: UnitType,
+    method: Transaction['paymentMethod'],
+    explicitCashCoaCode?: string
+  ) => CoaAccount;
+  getCategoryAccount: (
+    unit: UnitType,
+    type: 'in' | 'out',
+    category: string,
+    explicitCoaCode?: string
+  ) => CoaAccount;
 } {
   const accountMap = new Map<string, CoaAccount>();
   baseAccounts.forEach((acc) => {
@@ -1079,9 +1088,10 @@ export function resolveChartOfAccounts(
     }
   });
 
-  // Dynamically register any custom/imported transaction categories not yet in COA
+  // Dynamically register any custom/imported transaction categories not yet in COA (unless explicit coaCode already exists)
   const dynamicSeq: Record<string, number> = {};
   transactions.forEach((t) => {
+    if (t.coaCode && accountMap.has(t.coaCode)) return;
     const key = `${t.type}|${t.unit}|${t.category.toLowerCase()}`;
     if (!categoryLookup.has(key)) {
       const prefix = t.type === 'in' ? '4' : '5';
@@ -1115,7 +1125,14 @@ export function resolveChartOfAccounts(
     }
   });
 
-  const getCashAccount = (unit: UnitType, method: Transaction['paymentMethod']): CoaAccount => {
+  const getCashAccount = (
+    unit: UnitType,
+    method: Transaction['paymentMethod'],
+    explicitCashCoaCode?: string
+  ): CoaAccount => {
+    if (explicitCashCoaCode && accountMap.has(explicitCashCoaCode)) {
+      return accountMap.get(explicitCashCoaCode)!;
+    }
     const normalizedMethod = method === 'Kas' ? 'Tunai' : method;
     const found = Array.from(accountMap.values()).find(
       (a) => a.group === 'aset' && a.unit === unit && a.mappedPaymentMethod === normalizedMethod
@@ -1127,7 +1144,15 @@ export function resolveChartOfAccounts(
     return accountMap.get(fallbackCode) || accountMap.get('1-101')!;
   };
 
-  const getCategoryAccount = (unit: UnitType, type: 'in' | 'out', category: string): CoaAccount => {
+  const getCategoryAccount = (
+    unit: UnitType,
+    type: 'in' | 'out',
+    category: string,
+    explicitCoaCode?: string
+  ): CoaAccount => {
+    if (explicitCoaCode && accountMap.has(explicitCoaCode)) {
+      return accountMap.get(explicitCoaCode)!;
+    }
     const key = `${type}|${unit}|${category.toLowerCase()}`;
     const exact = categoryLookup.get(key);
     if (exact) return exact;
@@ -1138,4 +1163,96 @@ export function resolveChartOfAccounts(
 
   const accounts = Array.from(accountMap.values()).sort((a, b) => a.code.localeCompare(b.code));
   return { accounts, getCashAccount, getCategoryAccount };
+}
+
+/**
+ * Returns the default Cash/Bank/QRIS COA account for a given unit & payment method.
+ */
+export function getDefaultCashCoa(
+  accounts: CoaAccount[],
+  unit: UnitType,
+  method: Transaction['paymentMethod']
+): CoaAccount {
+  const pool = accounts.length > 0 ? accounts : INITIAL_COA_ACCOUNTS;
+  const normalizedMethod = method === 'Kas' ? 'Tunai' : method;
+  const found = pool.find(
+    (a) => a.status === 'Aktif' && a.consolidationCode === '1-100' && a.unit === unit && a.mappedPaymentMethod === normalizedMethod
+  );
+  if (found) return found;
+  const uDigit = UNIT_DIGIT[unit] || '0';
+  const sub = normalizedMethod === 'Transfer Bank' ? '2' : normalizedMethod === 'QRIS' ? '3' : '1';
+  const code = `1-1${uDigit}${sub}`;
+  return pool.find((a) => a.code === code) || INITIAL_COA_ACCOUNTS.find((a) => a.code === code) || INITIAL_COA_ACCOUNTS[0];
+}
+
+/**
+ * Suggests the best active COA account for a transaction given its unit, type, category, and optional description.
+ */
+export function suggestCoaForTransaction(
+  accounts: CoaAccount[],
+  unit: UnitType,
+  type: 'in' | 'out',
+  category: string,
+  description = ''
+): CoaAccount {
+  const pool = (accounts.length > 0 ? accounts : INITIAL_COA_ACCOUNTS).filter((a) => a.status === 'Aktif');
+  const targetGroup = type === 'in' ? 'pendapatan' : 'beban';
+  const unitGroupAccounts = pool.filter((a) => a.unit === unit && a.group === targetGroup);
+
+  const catLower = category.trim().toLowerCase();
+  const descLower = `${category} ${description}`.toLowerCase();
+
+  // 1. Exact mappedCategory or name match within unit & group
+  const exact = unitGroupAccounts.find(
+    (a) =>
+      (a.mappedCategory && a.mappedCategory.toLowerCase() === catLower) ||
+      a.name.toLowerCase() === catLower
+  );
+  if (exact) return exact;
+
+  // 2. Partial keyword match against mappedCategory / name within unit & group
+  const keywordRules: Array<{ keywords: string[]; matchTerms: string[] }> = [
+    { keywords: ['jumat', 'kotak amal'], matchTerms: ['jumat', 'kotak amal'] },
+    { keywords: ['zakat', 'fitrah', 'maal', 'mal'], matchTerms: ['zakat'] },
+    { keywords: ['wakaf', 'tanah'], matchTerms: ['wakaf'] },
+    { keywords: ['donatur'], matchTerms: ['donatur'] },
+    { keywords: ['infaq', 'infak', 'shadaqah', 'sedekah'], matchTerms: ['infaq', 'shadaqah'] },
+    { keywords: ['aula', 'sewa', 'fasilitas'], matchTerms: ['aula', 'fasilitas'] },
+    { keywords: ['spp', 'syahriyah'], matchTerms: ['spp', 'syahriyah'] },
+    { keywords: ['daftar', 'masuk', 'gedung'], matchTerms: ['pendaftaran', 'masuk', 'gedung'] },
+    { keywords: ['seragam', 'buku'], matchTerms: ['seragam', 'buku'] },
+    { keywords: ['bos', 'bantuan operasional'], matchTerms: ['bos'] },
+    { keywords: ['subsidi silang'], matchTerms: ['subsidi silang'] },
+    { keywords: ['hibah', 'donasi yayasan'], matchTerms: ['hibah', 'donasi'] },
+    { keywords: ['honor', 'gaji', 'imam', 'muadzin', 'guru', 'ustadz', 'insentif'], matchTerms: ['honor', 'imam', 'guru', 'ustadz'] },
+    { keywords: ['listrik', 'pln', 'air', 'pdam', 'internet', 'gas'], matchTerms: ['listrik', 'air'] },
+    { keywords: ['kebersihan', 'perawatan', 'renovasi', 'perbaikan', 'asrama'], matchTerms: ['kebersihan', 'perawatan', 'perbaikan'] },
+    { keywords: ['dakwah', 'phbi', 'kajian'], matchTerms: ['dakwah', 'phbi', 'kajian'] },
+    { keywords: ['yatim', 'dhuafa', 'santunan'], matchTerms: ['yatim', 'santunan'] },
+    { keywords: ['konsumsi', 'beras', 'makan', 'snack'], matchTerms: ['konsumsi', 'beras', 'makan'] },
+    { keywords: ['kesehatan', 'obat'], matchTerms: ['kesehatan', 'obat'] },
+    { keywords: ['audit', 'legalitas'], matchTerms: ['audit', 'legalitas'] },
+    { keywords: ['administrasi', 'kesekretariatan', 'atk'], matchTerms: ['administrasi', 'kesekretariatan'] },
+  ];
+
+  for (const rule of keywordRules) {
+    if (rule.keywords.some((kw) => descLower.includes(kw))) {
+      const matched = unitGroupAccounts.find((a) => {
+        const hay = `${a.name} ${a.mappedCategory || ''}`.toLowerCase();
+        return rule.matchTerms.some((term) => hay.includes(term));
+      });
+      if (matched) return matched;
+    }
+  }
+
+  // 3. Fallback to unit's "Lain-lain" (x-x09) or first account in group
+  const uDigit = UNIT_DIGIT[unit] || '0';
+  const otherCode = `${type === 'in' ? '4' : '5'}-${uDigit}09`;
+  return (
+    unitGroupAccounts.find((a) => a.code === otherCode) ||
+    unitGroupAccounts[0] ||
+    pool.find((a) => a.group === targetGroup) ||
+    INITIAL_COA_ACCOUNTS.find((a) => a.code === otherCode) ||
+    INITIAL_COA_ACCOUNTS[0]
+  );
 }

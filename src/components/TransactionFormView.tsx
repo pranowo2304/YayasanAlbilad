@@ -1,33 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import { Transaction, UnitType, TransactionType, DonationEvent } from '../types';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Transaction, UnitType, TransactionType, DonationEvent, CoaAccount } from '../types';
 import { UNITS_DATA, INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '../data/seedData';
-import { ArrowLeft, Check, Sparkles } from 'lucide-react';
+import { getDefaultCashCoa, suggestCoaForTransaction } from '../data/coaData';
+import { ArrowLeft, Check, Sparkles, Layers, AlertCircle } from 'lucide-react';
 
 interface TransactionFormViewProps {
   onSave: (trx: Transaction) => void;
   onCancel: () => void;
   initialData?: Transaction | null;
   donationEvents: DonationEvent[];
+  coaAccounts: CoaAccount[];
 }
 
 export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
   onSave,
   onCancel,
   initialData,
-  donationEvents
+  donationEvents,
+  coaAccounts,
 }) => {
   const [unit, setUnit] = useState<UnitType>('masjid');
   const [type, setType] = useState<TransactionType>('in');
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [amount, setAmount] = useState<string>('');
   const [category, setCategory] = useState<string>('');
+  const [coaCode, setCoaCode] = useState<string>('');
+  const [cashCoaCode, setCashCoaCode] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [donorOrRecipient, setDonorOrRecipient] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas'>('Transfer Bank');
   const [receiptNumber, setReceiptNumber] = useState<string>('');
   const [eventId, setEventId] = useState<string>('');
+  const [formError, setFormError] = useState<string>('');
+
+  const activeCoaAccounts = useMemo(
+    () => coaAccounts.filter((a) => a.status === 'Aktif').sort((a, b) => a.code.localeCompare(b.code)),
+    [coaAccounts]
+  );
 
   useEffect(() => {
+    setFormError('');
     if (initialData) {
       setUnit(initialData.unit);
       setType(initialData.type);
@@ -39,41 +51,126 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
       setPaymentMethod(initialData.paymentMethod);
       setReceiptNumber(initialData.receiptNumber || '');
       setEventId(initialData.eventId || '');
+
+      const resolvedCoa =
+        initialData.coaCode ||
+        suggestCoaForTransaction(
+          activeCoaAccounts,
+          initialData.unit,
+          initialData.type,
+          initialData.category,
+          initialData.description
+        ).code;
+      const resolvedCash =
+        initialData.cashCoaCode ||
+        getDefaultCashCoa(activeCoaAccounts, initialData.unit, initialData.paymentMethod).code;
+      setCoaCode(resolvedCoa);
+      setCashCoaCode(resolvedCash);
     } else {
-      setUnit('masjid');
-      setType('in');
+      const defaultUnit: UnitType = 'masjid';
+      const defaultType: TransactionType = 'in';
+      const defaultMethod: 'Transfer Bank' = 'Transfer Bank';
+      const defaultCat = INCOME_CATEGORIES[defaultUnit][0] || '';
+      setUnit(defaultUnit);
+      setType(defaultType);
       setDate(new Date().toISOString().split('T')[0]);
       setAmount('');
-      const defaultCats = INCOME_CATEGORIES['masjid'];
-      setCategory(defaultCats[0] || '');
+      setCategory(defaultCat);
       setDescription('');
       setDonorOrRecipient('');
-      setPaymentMethod('Transfer Bank');
+      setPaymentMethod(defaultMethod);
       setReceiptNumber(`REC-${Math.floor(1000 + Math.random() * 9000)}`);
       setEventId('');
+      setCoaCode(suggestCoaForTransaction(activeCoaAccounts, defaultUnit, defaultType, defaultCat).code);
+      setCashCoaCode(getDefaultCashCoa(activeCoaAccounts, defaultUnit, defaultMethod).code);
     }
-  }, [initialData]);
+  }, [initialData, activeCoaAccounts]);
 
-  // Update category options when unit or type changes
-  useEffect(() => {
-    if (!initialData) {
-      const cats = type === 'in' ? INCOME_CATEGORIES[unit] : EXPENSE_CATEGORIES[unit];
-      if (cats && cats.length > 0) {
-        setCategory(cats[0]);
+  const handleTypeChange = (nextType: TransactionType) => {
+    setType(nextType);
+    const cats = nextType === 'in' ? INCOME_CATEGORIES[unit] : EXPENSE_CATEGORIES[unit];
+    const nextCat = cats?.[0] || '';
+    setCategory(nextCat);
+    setCoaCode(suggestCoaForTransaction(activeCoaAccounts, unit, nextType, nextCat, description).code);
+  };
+
+  const handleUnitChange = (nextUnit: UnitType) => {
+    setUnit(nextUnit);
+    const cats = type === 'in' ? INCOME_CATEGORIES[nextUnit] : EXPENSE_CATEGORIES[nextUnit];
+    const nextCat = cats?.[0] || '';
+    setCategory(nextCat);
+    setCoaCode(suggestCoaForTransaction(activeCoaAccounts, nextUnit, type, nextCat, description).code);
+    setCashCoaCode(getDefaultCashCoa(activeCoaAccounts, nextUnit, paymentMethod).code);
+  };
+
+  const handleCategoryChange = (nextCategory: string) => {
+    setCategory(nextCategory);
+    setCoaCode(suggestCoaForTransaction(activeCoaAccounts, unit, type, nextCategory, description).code);
+  };
+
+  const handleCoaCodeChange = (nextCoaCode: string) => {
+    setCoaCode(nextCoaCode);
+    const matchedAcc = activeCoaAccounts.find((a) => a.code === nextCoaCode);
+    if (matchedAcc) {
+      if (matchedAcc.mappedCategory) {
+        setCategory(matchedAcc.mappedCategory);
+      } else if (matchedAcc.group !== 'aset' || matchedAcc.consolidationCode !== '1-100') {
+        setCategory(matchedAcc.name);
       }
     }
-  }, [unit, type, initialData]);
+  };
 
-  const currentCategories = type === 'in' ? INCOME_CATEGORIES[unit] : EXPENSE_CATEGORIES[unit];
+  const handlePaymentMethodChange = (nextMethod: 'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas') => {
+    setPaymentMethod(nextMethod);
+    setCashCoaCode(getDefaultCashCoa(activeCoaAccounts, unit, nextMethod).code);
+  };
+
+  const currentCategories = useMemo(() => {
+    const base = type === 'in' ? INCOME_CATEGORIES[unit] || [] : EXPENSE_CATEGORIES[unit] || [];
+    if (category && !base.includes(category)) {
+      return [category, ...base];
+    }
+    return base;
+  }, [type, unit, category]);
+
+  // Grouped COA options for Pos / Contra account selector
+  const { primaryUnitCoas, balanceSheetUnitCoas, otherUnitCoas } = useMemo(() => {
+    const primaryGroup = type === 'in' ? 'pendapatan' : 'beban';
+    const nonCashAccounts = activeCoaAccounts.filter((a) => a.consolidationCode !== '1-100');
+
+    const primary = nonCashAccounts.filter((a) => a.unit === unit && a.group === primaryGroup);
+    const bsUnit = nonCashAccounts.filter((a) => a.unit === unit && a.group !== primaryGroup);
+    const others = nonCashAccounts.filter((a) => a.unit !== unit);
+
+    return { primaryUnitCoas: primary, balanceSheetUnitCoas: bsUnit, otherUnitCoas: others };
+  }, [activeCoaAccounts, unit, type]);
+
+  // Grouped COA options for Cash/Bank asset account selector
+  const { unitCashCoas, otherCashCoas } = useMemo(() => {
+    const allCash = activeCoaAccounts.filter((a) => a.consolidationCode === '1-100');
+    return {
+      unitCashCoas: allCash.filter((a) => a.unit === unit),
+      otherCashCoas: allCash.filter((a) => a.unit !== unit),
+    };
+  }, [activeCoaAccounts, unit]);
+
+  const selectedCoaAcc = activeCoaAccounts.find((a) => a.code === coaCode);
+  const selectedCashAcc = activeCoaAccounts.find((a) => a.code === cashCoaCode);
+  const currentUnitName = UNITS_DATA.find((u) => u.id === unit)?.shortName || unit;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
     if (!amount || Number(amount) <= 0) {
-      alert('Mohon masukkan nominal yang valid.');
+      setFormError('Mohon masukkan nominal transaksi yang valid (lebih dari Rp 0).');
       return;
     }
     if (!category) {
-      alert('Pilih kategori transaksi.');
+      setFormError('Pilih kategori atau akun COA transaksi terlebih dahulu.');
+      return;
+    }
+    if (!coaCode || !cashCoaCode) {
+      setFormError('Mohon pilih Kode COA Pos Transaksi dan Kode COA Kas/Bank.');
       return;
     }
 
@@ -88,14 +185,20 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
       donorOrRecipient: donorOrRecipient || (type === 'in' ? 'Hamba Allah' : 'Pihak Ketiga'),
       paymentMethod,
       receiptNumber: receiptNumber || `REC-${Math.floor(1000 + Math.random() * 9000)}`,
-      eventId: eventId || undefined
+      eventId: eventId || undefined,
+      coaCode,
+      cashCoaCode,
     };
 
     onSave(newTrx);
     onCancel();
   };
 
-  const inputFieldClass = "w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 rounded-2xl px-4 py-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-4 focus:ring-emerald-600/10 shadow-xs transition";
+  const inputFieldClass =
+    'w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 rounded-2xl px-4 py-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-4 focus:ring-emerald-600/10 shadow-xs transition';
+
+  const debitPreview = type === 'in' ? selectedCashAcc : selectedCoaAcc;
+  const creditPreview = type === 'in' ? selectedCoaAcc : selectedCashAcc;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-16">
@@ -114,7 +217,7 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
               {initialData ? 'Edit Transaksi Keuangan' : 'Form Pencatatan Transaksi Kas'}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Yayasan Masjid Al Bilad & Unit Terpadu — Input Data Arus Kas Amanah
+              Yayasan Masjid Al Bilad & Unit Terpadu — Input Kas Masuk / Keluar Terintegrasi COA ISAK 35
             </p>
           </div>
         </div>
@@ -123,13 +226,22 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
       {/* Full Page Form Card */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 p-6 sm:p-10">
         <form onSubmit={handleSubmit} className="space-y-6">
+          {formError && (
+            <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           {/* Type Selector (In / Out) */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">Jenis Transaksi</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
+              Jenis Transaksi
+            </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <button
                 type="button"
-                onClick={() => setType('in')}
+                onClick={() => handleTypeChange('in')}
                 className={`py-3.5 px-6 rounded-2xl font-semibold text-sm flex items-center justify-center space-x-2 border transition cursor-pointer ${
                   type === 'in'
                     ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
@@ -140,7 +252,7 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setType('out')}
+                onClick={() => handleTypeChange('out')}
                 className={`py-3.5 px-6 rounded-2xl font-semibold text-sm flex items-center justify-center space-x-2 border transition cursor-pointer ${
                   type === 'out'
                     ? 'bg-rose-600 text-white border-rose-600 shadow-md'
@@ -155,10 +267,12 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {/* Unit Selector */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">Unit Lembaga Al Bilad</label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Unit Lembaga Al Bilad
+              </label>
               <select
                 value={unit}
-                onChange={(e) => setUnit(e.target.value as UnitType)}
+                onChange={(e) => handleUnitChange(e.target.value as UnitType)}
                 className={`${inputFieldClass} cursor-pointer`}
               >
                 {UNITS_DATA.map((u) => (
@@ -171,7 +285,9 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
 
             {/* Date */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">Tanggal Transaksi</label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Tanggal Transaksi
+              </label>
               <input
                 type="date"
                 required
@@ -183,7 +299,9 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
 
             {/* Amount */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">Nominal (Rp)</label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Nominal (Rp)
+              </label>
               <div className="relative">
                 <span className="absolute left-4 top-3.5 text-slate-500 dark:text-slate-400 font-bold">Rp</span>
                 <input
@@ -194,17 +312,19 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
                   placeholder="Contoh: 1500000"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className={`w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 rounded-2xl pl-12 pr-4 py-3.5 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-4 focus:ring-emerald-600/10 shadow-xs transition`}
+                  className="w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 rounded-2xl pl-12 pr-4 py-3.5 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-4 focus:ring-emerald-600/10 shadow-xs transition"
                 />
               </div>
             </div>
 
             {/* Category */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">Kategori Transaksi</label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Kategori Transaksi
+              </label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => handleCategoryChange(e.target.value)}
                 className={`${inputFieldClass} cursor-pointer`}
               >
                 {currentCategories.map((cat) => (
@@ -231,10 +351,12 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
 
             {/* Payment Method */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">Metode Pembayaran</label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Metode Pembayaran
+              </label>
               <select
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as any)}
+                onChange={(e) => handlePaymentMethodChange(e.target.value as Transaction['paymentMethod'])}
                 className={`${inputFieldClass} cursor-pointer`}
               >
                 <option value="Transfer Bank">Transfer Bank</option>
@@ -243,6 +365,116 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
                 <option value="Kas">Kas / Buku Kas</option>
               </select>
             </div>
+          </div>
+
+          {/* COA Accounting Mapping Section */}
+          <div className="bg-slate-50 dark:bg-slate-800/60 p-5 rounded-2xl border-2 border-emerald-200 dark:border-emerald-800/80 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <Layers className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                  Pemetaan Akun COA (Buku Besar & Konsolidasi Yayasan)
+                </span>
+              </div>
+              {selectedCoaAcc && (
+                <span className="text-[11px] font-mono bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 rounded-full font-semibold">
+                  Konsolidasi: {selectedCoaAcc.consolidationCode}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Pos / Lawan COA */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Akun COA {type === 'in' ? 'Pendapatan / Pos Kredit' : 'Beban / Pos Debit'} *
+                </label>
+                <select
+                  value={coaCode}
+                  onChange={(e) => handleCoaCodeChange(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 cursor-pointer"
+                >
+                  <optgroup label={`${type === 'in' ? '4 - Pendapatan' : '5 - Beban'} (${currentUnitName})`}>
+                    {primaryUnitCoas.map((acc) => (
+                      <option key={acc.code} value={acc.code}>
+                        {acc.code} — {acc.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {balanceSheetUnitCoas.length > 0 && (
+                    <optgroup label={`Aset, Liabilitas & Aset Neto (${currentUnitName})`}>
+                      {balanceSheetUnitCoas.map((acc) => (
+                        <option key={acc.code} value={acc.code}>
+                          {acc.code} — {acc.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {otherUnitCoas.length > 0 && (
+                    <optgroup label="Akun Lembaga Lain / Yayasan Pusat">
+                      {otherUnitCoas.map((acc) => (
+                        <option key={acc.code} value={acc.code}>
+                          {acc.code} — {acc.name} ({acc.unit.toUpperCase()})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
+
+              {/* Cash / Bank COA */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Akun COA Kas / Bank ({type === 'in' ? 'Debit' : 'Kredit'}) *
+                </label>
+                <select
+                  value={cashCoaCode}
+                  onChange={(e) => setCashCoaCode(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 cursor-pointer"
+                >
+                  <optgroup label={`Kas & Bank — ${currentUnitName}`}>
+                    {unitCashCoas.map((acc) => (
+                      <option key={acc.code} value={acc.code}>
+                        {acc.code} — {acc.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {otherCashCoas.length > 0 && (
+                    <optgroup label="Kas & Bank — Lembaga Lain / Pusat">
+                      {otherCashCoas.map((acc) => (
+                        <option key={acc.code} value={acc.code}>
+                          {acc.code} — {acc.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
+            </div>
+
+            {/* Compact Double-Entry Journal Preview */}
+            {debitPreview && creditPreview && (
+              <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="flex items-center space-x-2">
+                  <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 font-bold uppercase text-[10px]">
+                    Debit
+                  </span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    {debitPreview.code}
+                  </span>
+                  <span className="text-slate-700 dark:text-slate-200 truncate">{debitPreview.name}</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-300 font-bold uppercase text-[10px]">
+                    Kredit
+                  </span>
+                  <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                    {creditPreview.code}
+                  </span>
+                  <span className="text-slate-700 dark:text-slate-200 truncate">{creditPreview.name}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Link to Donation Event */}
@@ -259,11 +491,13 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
               className="w-full bg-white dark:bg-slate-900 border-2 border-emerald-300 dark:border-emerald-700 rounded-xl px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 cursor-pointer shadow-xs transition"
             >
               <option value="">-- Tidak dikaitkan dengan event khusus --</option>
-              {donationEvents.filter(ev => ev.status === 'Aktif').map(ev => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.title} ({ev.unit.toUpperCase()})
-                </option>
-              ))}
+              {donationEvents
+                .filter((ev) => ev.status === 'Aktif')
+                .map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title} ({ev.unit.toUpperCase()})
+                  </option>
+                ))}
             </select>
             <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 font-medium">
               Jika dipilih, transaksi pemasukan ini akan otomatis menambah akumulasi dana terkumpul pada event donasi terkait.
@@ -272,7 +506,9 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
 
           {/* Receipt Number */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">No. Kwitansi / Bukti</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              No. Kwitansi / Bukti
+            </label>
             <input
               type="text"
               placeholder="REC-001"
@@ -284,7 +520,9 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
 
           {/* Description / Keterangan */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">Keterangan / Uraian Detail</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              Keterangan / Uraian Detail
+            </label>
             <textarea
               rows={4}
               placeholder="Catatan tambahan mengenai transaksi ini..."

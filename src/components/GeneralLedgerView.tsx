@@ -123,8 +123,8 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
     const postings: JournalPosting[] = [];
 
     sortedTrx.forEach((trx) => {
-      const cashAcc = getCashAccount(trx.unit, trx.paymentMethod);
-      const catAcc = getCategoryAccount(trx.unit, trx.type, trx.category);
+      const cashAcc = getCashAccount(trx.unit, trx.paymentMethod, trx.cashCoaCode);
+      const catAcc = getCategoryAccount(trx.unit, trx.type, trx.category, trx.coaCode);
       const ref = trx.receiptNumber || trx.id;
       const baseDesc = `${trx.description} (${trx.donorOrRecipient})`;
 

@@ -15,7 +15,9 @@
         "donorOrRecipient": { "type": "string", "maxLength": 150 },
         "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "Kas"] },
         "receiptNumber": { "type": "string", "maxLength": 80 },
-        "eventId": { "type": "string", "maxLength": 128 }
+        "eventId": { "type": "string", "maxLength": 128 },
+        "coaCode": { "type": "string", "maxLength": 32 },
+        "cashCoaCode": { "type": "string", "maxLength": 32 }
       },
       "required": ["id", "unit", "type", "date", "amount", "category", "description", "donorOrRecipient", "paymentMethod"]
     },

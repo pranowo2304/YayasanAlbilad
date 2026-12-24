@@ -409,8 +409,13 @@ export default function App() {
   };
 
   const handleImportTransactions = (newTrx: Transaction[]) => {
-    setTransactions([...newTrx, ...transactions]);
-    newTrx.forEach(t => persistWrite(saveDocument('transactions', t)));
+    setTransactions((prev) => [...newTrx, ...prev]);
+    persistWrite(saveDocumentsBatch('transactions', newTrx));
+  };
+
+  const handleUpdateTransaction = (trx: Transaction) => {
+    setTransactions((prev) => prev.map((t) => (t.id === trx.id ? trx : t)));
+    persistWrite(saveDocument('transactions', trx));
   };
 
   const handleEditTransaction = (trx: Transaction) => {
@@ -602,12 +607,14 @@ export default function App() {
         {activeTab === 'transactions' && (
           <TransactionsView
             transactions={transactions}
+            coaAccounts={coaAccounts}
             selectedUnitFilter={selectedUnitFilter}
             onOpenAddModal={() => {
               setEditingTransaction(null);
               setActiveTab('add-transaction');
             }}
             onEditTransaction={handleEditTransaction}
+            onUpdateTransaction={handleUpdateTransaction}
             onDeleteTransaction={handleDeleteTransaction}
             onSelectTransaction={(trx) => setSelectedReceiptTransaction(trx)}
             onImportTransactions={handleImportTransactions}
@@ -650,6 +657,7 @@ export default function App() {
             }}
             initialData={editingTransaction}
             donationEvents={donationEvents}
+            coaAccounts={coaAccounts}
           />
         )}
 

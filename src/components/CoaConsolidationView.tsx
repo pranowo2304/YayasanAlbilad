@@ -148,8 +148,8 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
     transactions.forEach((trx) => {
       if (endDate && trx.date > endDate) return;
 
-      const cashAcc = resolved.getCashAccount(trx.unit, trx.paymentMethod);
-      const catAcc = resolved.getCategoryAccount(trx.unit, trx.type, trx.category);
+      const cashAcc = resolved.getCashAccount(trx.unit, trx.paymentMethod, trx.cashCoaCode);
+      const catAcc = resolved.getCategoryAccount(trx.unit, trx.type, trx.category, trx.coaCode);
       const isBeforeStart = Boolean(startDate && trx.date < startDate);
 
       const applyPosting = (acc: CoaAccount, debit: number, credit: number) => {
