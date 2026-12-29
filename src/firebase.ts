@@ -1,5 +1,11 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { initializeApp, getApps } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut,
+} from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -9,6 +15,24 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const firebaseProjectId = firebaseConfig.projectId;
+
+export async function provisionUserAuthAccount(email: string, initialPassword: string): Promise<void> {
+  const secondaryName = 'super-admin-user-provisioning';
+  const secondaryApp =
+    getApps().find((existingApp) => existingApp.name === secondaryName) ||
+    initializeApp(firebaseConfig, secondaryName);
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const credential = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      email.trim().toLowerCase(),
+      initialPassword
+    );
+    await sendEmailVerification(credential.user);
+  } finally {
+    await signOut(secondaryAuth).catch(() => undefined);
+  }
+}
 
 export interface ConnectionCheckResult {
   connected: boolean;

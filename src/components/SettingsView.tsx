@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserRole, UnitType, BankAccount, Branch } from '../types';
 import { UNITS_DATA } from '../data/seedData';
-import { Building, Shield, Save, Plus, Trash2, Edit3, Check, Award, Upload, GitBranch, CreditCard, Database } from 'lucide-react';
+import { firebaseProjectId } from '../firebase';
+import { Building, Shield, Save, Plus, Trash2, Edit3, Check, Award, Upload, GitBranch, CreditCard, Database, KeyRound, Mail, Eye, EyeOff, Lock } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: FoundationSettings;
@@ -16,6 +17,9 @@ interface SettingsViewProps {
   onSaveUser: (user: SystemUser) => void;
   onDeleteUser: (id: string) => void;
   onSyncUsersToAccess?: () => Promise<{ ok: boolean; count: number; error?: string }>;
+  onActivateUserAccount?: (user: SystemUser, initialPassword: string) => Promise<{ ok: boolean; message: string }>;
+  onSendUserPasswordReset?: (email: string) => Promise<{ ok: boolean; message: string }>;
+  isSuperAdmin?: boolean;
   bankAccounts: BankAccount[];
   onSaveBankAccount: (account: BankAccount) => void;
   onDeleteBankAccount: (id: string) => void;
@@ -39,6 +43,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSaveUser,
   onDeleteUser,
   onSyncUsersToAccess,
+  onActivateUserAccount,
+  onSendUserPasswordReset,
+  isSuperAdmin = false,
   bankAccounts,
   onSaveBankAccount,
   onDeleteBankAccount,
@@ -85,6 +92,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [isSyncingUsers, setIsSyncingUsers] = useState(false);
   const [userSyncFeedback, setUserSyncFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [activatingUser, setActivatingUser] = useState<SystemUser | null>(null);
+  const [activationPassword, setActivationPassword] = useState('');
+  const [activationConfirmPassword, setActivationConfirmPassword] = useState('');
+  const [showActivationPassword, setShowActivationPassword] = useState(false);
+  const [isActivatingUser, setIsActivatingUser] = useState(false);
+  const [resettingUserId, setResettingUserId] = useState<string | null>(null);
 
   // Bank Account Form State
   const [editingBankId, setEditingBankId] = useState<string | null>(null);
@@ -869,51 +882,194 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white font-serif">Master User & Role Sistem Keuangan</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Email user berstatus Aktif di daftar ini otomatis dapat digunakan untuk login (Email & Password atau Google).</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Aktivasi akun login baru dan pengelolaan hak akses hanya dilakukan oleh Super Admin di halaman ini.
+              </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {onSyncUsersToAccess && (
+            {isSuperAdmin && (
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {onSyncUsersToAccess && (
+                  <button
+                    type="button"
+                    disabled={isSyncingUsers}
+                    onClick={async () => {
+                      setIsSyncingUsers(true);
+                      setUserSyncFeedback(null);
+                      const result = await onSyncUsersToAccess();
+                      setUserSyncFeedback({
+                        ok: result.ok,
+                        message: result.ok
+                          ? `${result.count} akun user berhasil disinkronkan ke akses login Cloud.`
+                          : result.error || 'Gagal menyinkronkan akses login user.',
+                      });
+                      setIsSyncingUsers(false);
+                    }}
+                    className="bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold px-3.5 py-2.5 rounded-xl transition flex items-center space-x-2 cursor-pointer text-xs sm:text-sm disabled:opacity-60"
+                  >
+                    <Database className="w-4 h-4" />
+                    <span>{isSyncingUsers ? 'Menyinkronkan...' : 'Sinkronkan Akses Login'}</span>
+                  </button>
+                )}
                 <button
-                  type="button"
-                  disabled={isSyncingUsers}
-                  onClick={async () => {
-                    setIsSyncingUsers(true);
-                    setUserSyncFeedback(null);
-                    const result = await onSyncUsersToAccess();
-                    setUserSyncFeedback({
-                      ok: result.ok,
-                      message: result.ok
-                        ? `${result.count} akun user berhasil disinkronkan ke akses login Cloud.`
-                        : result.error || 'Gagal menyinkronkan akses login user.',
-                    });
-                    setIsSyncingUsers(false);
+                  onClick={() => {
+                    setActivatingUser(null);
+                    setActivationPassword('');
+                    setActivationConfirmPassword('');
+                    openAddUser();
                   }}
-                  className="bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold px-3.5 py-2.5 rounded-xl transition flex items-center space-x-2 cursor-pointer text-xs sm:text-sm disabled:opacity-60"
+                  className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
                 >
-                  <Database className="w-4 h-4" />
-                  <span>{isSyncingUsers ? 'Menyinkronkan...' : 'Sinkronkan Akses Login'}</span>
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah User Baru</span>
                 </button>
-              )}
-              <button
-                onClick={openAddUser}
-                className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah User Baru</span>
-              </button>
-            </div>
+              </div>
+            )}
           </div>
+
+          {!isSuperAdmin && (
+            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-3 text-xs font-medium text-amber-800 dark:text-amber-300">
+              Mode baca saja: Penambahan, pengeditan, penghapusan, dan aktivasi akun login baru hanya dapat dilakukan oleh <span className="font-bold">Super Admin</span>.
+            </div>
+          )}
 
           {userSyncFeedback && (
             <div
-              className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
+              className={`rounded-xl px-4 py-3 text-xs font-semibold border space-y-1.5 ${
                 userSyncFeedback.ok
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
                   : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
               }`}
             >
-              {userSyncFeedback.message}
+              <p className="leading-relaxed">{userSyncFeedback.message}</p>
+              {!userSyncFeedback.ok && userSyncFeedback.message.includes('Sign-in method') && (
+                <a
+                  href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/providers`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block underline font-bold"
+                >
+                  Buka Firebase Console → Aktifkan Email/Password
+                </a>
+              )}
             </div>
+          )}
+
+          {/* Super Admin Account Activation Panel */}
+          {isSuperAdmin && activatingUser && onActivateUserAccount && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setUserSyncFeedback(null);
+                if (activationPassword.length < 6) {
+                  setUserSyncFeedback({ ok: false, message: 'Password awal minimal 6 karakter.' });
+                  return;
+                }
+                if (activationPassword !== activationConfirmPassword) {
+                  setUserSyncFeedback({ ok: false, message: 'Konfirmasi password tidak cocok.' });
+                  return;
+                }
+                setIsActivatingUser(true);
+                const result = await onActivateUserAccount(activatingUser, activationPassword);
+                setUserSyncFeedback(result);
+                setIsActivatingUser(false);
+                setActivationPassword('');
+                setActivationConfirmPassword('');
+                setShowActivationPassword(false);
+                if (result.ok) {
+                  setActivatingUser(null);
+                }
+              }}
+              className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border-2 border-emerald-500/70 dark:border-emerald-700 space-y-4"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h4 className="font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                    <KeyRound className="w-4 h-4 text-emerald-600" />
+                    <span>Aktivasi Akun Login Baru (Khusus Super Admin)</span>
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Membuat kredensial login Email & Password untuk{' '}
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{activatingUser.name}</span>{' '}
+                    (<span className="font-mono">{activatingUser.email}</span> — {activatingUser.role}) sekaligus mengirim email verifikasi.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+                    Password Awal (Min. 6 Karakter)
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showActivationPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      placeholder="Buat password awal untuk user"
+                      value={activationPassword}
+                      onChange={(e) => setActivationPassword(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-10 py-2 text-sm text-slate-800 dark:text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowActivationPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      aria-label={showActivationPassword ? 'Sembunyikan password' : 'Lihat password'}
+                    >
+                      {showActivationPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+                    Konfirmasi Password Awal
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showActivationPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      placeholder="Ulangi password awal"
+                      value={activationConfirmPassword}
+                      onChange={(e) => setActivationConfirmPassword(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-4 py-2 text-sm text-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Sesi Super Admin Anda tetap aktif. Setelah aktivasi, user dapat memverifikasi email dan langsung login.
+                </p>
+                <div className="flex items-center space-x-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivatingUser(null);
+                      setActivationPassword('');
+                      setActivationConfirmPassword('');
+                      setShowActivationPassword(false);
+                    }}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isActivatingUser}
+                    className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold text-sm shadow flex items-center space-x-2 cursor-pointer"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    <span>{isActivatingUser ? 'Mengaktifkan...' : 'Aktifkan Akun & Kirim Verifikasi'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
           )}
 
           {isUserModalOpen && (
@@ -1017,11 +1173,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                   {users.map((usr) => {
                     const isEditingThis = editingUserId === usr.id && isUserModalOpen;
+                    const isActivatingThis = activatingUser?.id === usr.id;
                     return (
                       <tr
                         key={usr.id}
                         className={`transition ${
-                          isEditingThis
+                          isEditingThis || isActivatingThis
                             ? 'bg-amber-50/70 dark:bg-amber-950/20'
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                         }`}
@@ -1050,22 +1207,66 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-center">
-                          <div className="inline-flex items-center space-x-1">
-                            <button
-                              onClick={() => openEditUser(usr)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition cursor-pointer"
-                              title="Edit User"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => onDeleteUser(usr.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                              title="Hapus User"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                          {isSuperAdmin ? (
+                            <div className="inline-flex items-center space-x-1">
+                              {onActivateUserAccount && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    closeUserForm();
+                                    setUserSyncFeedback(null);
+                                    setActivatingUser(usr);
+                                    setActivationPassword('');
+                                    setActivationConfirmPassword('');
+                                    setShowActivationPassword(false);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold inline-flex items-center space-x-1 transition cursor-pointer"
+                                  title="Aktivasi Akun Login Baru"
+                                >
+                                  <KeyRound className="w-3.5 h-3.5" />
+                                  <span>Aktivasi</span>
+                                </button>
+                              )}
+                              {onSendUserPasswordReset && (
+                                <button
+                                  type="button"
+                                  disabled={resettingUserId === usr.id}
+                                  onClick={async () => {
+                                    setResettingUserId(usr.id);
+                                    setUserSyncFeedback(null);
+                                    const result = await onSendUserPasswordReset(usr.email);
+                                    setUserSyncFeedback(result);
+                                    setResettingUserId(null);
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer disabled:opacity-50"
+                                  title="Kirim Link Reset Password"
+                                >
+                                  <Mail className="w-4 h-4" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActivatingUser(null);
+                                  openEditUser(usr);
+                                }}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition cursor-pointer"
+                                title="Edit User"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteUser(usr.id)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                                title="Hapus User"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">-</span>
+                          )}
                         </td>
                       </tr>
                     );

@@ -24,13 +24,12 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
   sendEmailVerification,
   sendPasswordResetEmail,
   signOut,
   User,
 } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import { auth, googleProvider, provisionUserAuthAccount } from './firebase';
 import {
   fetchCollection,
   fetchActiveDonationEvents,
@@ -396,7 +395,7 @@ export default function App() {
         code === 'auth/user-not-found'
       ) {
         setAuthError(
-          'Email atau password salah. Jika email Anda baru didaftarkan di Master User & Role dan belum pernah membuat password, silakan pilih tab "Aktivasi Akun Baru".'
+          'Email atau password salah, atau akun belum diaktivasi. Hubungi Super Admin untuk aktivasi akun di menu Master User & Role.'
         );
       } else if (code === 'auth/operation-not-allowed') {
         setAuthError(
@@ -410,42 +409,6 @@ export default function App() {
         setAuthError('Koneksi jaringan terganggu saat menghubungi layanan autentikasi.');
       } else {
         setAuthError(`Gagal masuk dengan email & password${code ? ` (${code})` : ''}.`);
-      }
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
-
-  const handleEmailActivate = async (email: string, password: string) => {
-    setIsSigningIn(true);
-    setAuthError(null);
-    setAuthNotice(null);
-    pendingLoginRedirectRef.current = false;
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      await sendEmailVerification(cred.user);
-      setAuthNotice(
-        'Password berhasil dibuat dan tautan verifikasi telah dikirim ke email Anda. Klik tautan di email tersebut lalu tekan "Saya Sudah Verifikasi (Cek Ulang)".'
-      );
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: string }).code || '')
-          : '';
-      if (code === 'auth/email-already-in-use') {
-        setAuthError(
-          'Email ini sudah pernah diaktivasi sebelumnya. Silakan masuk di tab "Masuk Akun User" atau klik "Lupa password?".'
-        );
-      } else if (code === 'auth/weak-password') {
-        setAuthError('Password terlalu lemah. Gunakan minimal 6 karakter.');
-      } else if (code === 'auth/operation-not-allowed') {
-        setAuthError(
-          'Login Email/Password belum diaktifkan di Firebase Console → Authentication → Sign-in method.'
-        );
-      } else if (code === 'auth/invalid-email') {
-        setAuthError('Format email tidak valid.');
-      } else {
-        setAuthError(`Gagal mengaktifkan akun${code ? ` (${code})` : ''}.`);
       }
     } finally {
       setIsSigningIn(false);
@@ -863,6 +826,115 @@ export default function App() {
     }
   };
 
+  const isSuperAdminAccount = Boolean(
+    authUser?.email &&
+      (BOOTSTRAPPED_ADMIN_EMAILS.includes(authUser.email.trim().toLowerCase()) ||
+        resolvedUserAccess?.role === 'Super Admin')
+  );
+
+  const handleAdminActivateUserAccount = async (
+    targetUser: SystemUser,
+    initialPassword: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!authUser || !isSuperAdminAccount) {
+      return {
+        ok: false,
+        message: 'Hanya Super Admin yang berwenang mengaktivasi akun login baru.',
+      };
+    }
+
+    const normalizedEmail = targetUser.email.trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      return { ok: false, message: 'Alamat email user tidak valid.' };
+    }
+    if (initialPassword.length < 6) {
+      return { ok: false, message: 'Password awal minimal 6 karakter.' };
+    }
+
+    try {
+      await provisionUserAuthAccount(normalizedEmail, initialPassword);
+
+      const activatedUser: SystemUser = {
+        ...targetUser,
+        email: normalizedEmail,
+        status: 'Aktif',
+      };
+      setUsers((prev) => prev.map((usr) => (usr.id === activatedUser.id ? activatedUser : usr)));
+      await Promise.all([
+        saveDocument('users', activatedUser),
+        saveDocument('userAccess', buildUserAccessRecord(activatedUser)),
+      ]);
+
+      return {
+        ok: true,
+        message: `Akun login untuk ${activatedUser.name} (${normalizedEmail}) berhasil diaktivasi. Tautan verifikasi email telah dikirim ke inbox user tersebut.`,
+      };
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code || '')
+          : '';
+      if (code === 'auth/email-already-in-use') {
+        return {
+          ok: false,
+          message: `Email ${normalizedEmail} sudah pernah diaktivasi sebelumnya. Gunakan ikon surat (Kirim Link Reset Password) jika user lupa password.`,
+        };
+      }
+      if (code === 'auth/operation-not-allowed') {
+        return {
+          ok: false,
+          message:
+            'Provider Email/Password belum diaktifkan di Firebase Console → Authentication → Sign-in method.',
+        };
+      }
+      if (code === 'auth/weak-password') {
+        return { ok: false, message: 'Password awal terlalu lemah. Gunakan minimal 6 karakter.' };
+      }
+      if (code === 'auth/invalid-email') {
+        return { ok: false, message: 'Format email user tidak valid.' };
+      }
+      return {
+        ok: false,
+        message: `Gagal mengaktivasi akun${code ? ` (${code})` : ''}. Pastikan koneksi stabil dan coba lagi.`,
+      };
+    }
+  };
+
+  const handleAdminSendPasswordReset = async (
+    email: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!authUser || !isSuperAdminAccount) {
+      return {
+        ok: false,
+        message: 'Hanya Super Admin yang dapat mengirim tautan reset password dari Master User.',
+      };
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    try {
+      await sendPasswordResetEmail(auth, normalizedEmail);
+      return {
+        ok: true,
+        message: `Tautan reset password telah dikirim ke ${normalizedEmail}.`,
+      };
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code || '')
+          : '';
+      if (code === 'auth/operation-not-allowed') {
+        return {
+          ok: false,
+          message:
+            'Provider Email/Password belum diaktifkan di Firebase Console → Authentication → Sign-in method.',
+        };
+      }
+      return {
+        ok: false,
+        message: `Gagal mengirim reset password${code ? ` (${code})` : ''}.`,
+      };
+    }
+  };
+
   const handleMarkNotificationRead = (id: string) => {
     setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
   };
@@ -879,11 +951,6 @@ export default function App() {
     );
   }
 
-  const isSuperAdminAccount = Boolean(
-    authUser?.email &&
-      (BOOTSTRAPPED_ADMIN_EMAILS.includes(authUser.email.trim().toLowerCase()) ||
-        resolvedUserAccess?.role === 'Super Admin')
-  );
   const isAdminSessionActive =
     enteredAdminSession && Boolean(authUser) && Boolean(authUser?.emailVerified) && !authError;
 
@@ -925,7 +992,6 @@ export default function App() {
           selectedRole={currentUserRole}
           onSelectRole={setCurrentUserRole}
           onEmailSignIn={handleEmailSignIn}
-          onEmailActivate={handleEmailActivate}
           onPasswordReset={handlePasswordReset}
           onResendVerification={handleResendVerification}
           onRecheckVerification={handleRecheckVerification}
@@ -1200,6 +1266,9 @@ export default function App() {
               }
             }}
             onSyncUsersToAccess={handleSyncAllUsersToAccess}
+            onActivateUserAccount={handleAdminActivateUserAccount}
+            onSendUserPasswordReset={handleAdminSendPasswordReset}
+            isSuperAdmin={isSuperAdminAccount}
             bankAccounts={bankAccounts}
             onSaveBankAccount={(acc) => {
               setBankAccounts((prev) =>
