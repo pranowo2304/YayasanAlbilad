@@ -6,7 +6,6 @@ import {
   PieChart, 
   FileText, 
   Users, 
-  PlusCircle, 
   Bell,
   HeartHandshake,
   Check,
@@ -19,7 +18,9 @@ import {
   LogIn,
   LogOut,
   BookOpen,
-  Layers
+  Layers,
+  BarChart3,
+  Package
 } from 'lucide-react';
 import { UnitInfo, UnitType, AppNotification, UserRole } from '../types';
 import { UNITS_DATA } from '../data/seedData';
@@ -30,8 +31,8 @@ interface NavbarProps {
   setActiveTab: (tab: string) => void;
   selectedUnitFilter: UnitType | 'all';
   setSelectedUnitFilter: (unit: UnitType | 'all') => void;
-  onOpenAddModal: () => void;
-  totalBalance: number;
+  onOpenAddModal?: () => void;
+  totalBalance?: number;
   notifications: AppNotification[];
   onMarkNotificationRead: (id: string) => void;
   currentUserRole: UserRole;
@@ -51,8 +52,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   selectedUnitFilter,
   setSelectedUnitFilter,
-  onOpenAddModal,
-  totalBalance,
   notifications,
   onMarkNotificationRead,
   currentUserRole,
@@ -68,10 +67,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
-  const formatRupiah = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
-  };
-
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'transactions', label: 'Transaksi Kas', icon: Receipt },
@@ -80,8 +75,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'ziswaf', label: 'ZISWAF & Wakaf', icon: HeartHandshake },
     { id: 'events', label: 'Event Donasi', icon: Sparkles },
     { id: 'units', label: 'Unit Lembaga', icon: Building2 },
+    { id: 'assets', label: 'Aset & Depresiasi', icon: Package },
     { id: 'budget', label: 'Anggaran (RAB)', icon: PieChart },
     { id: 'reports', label: 'Laporan', icon: FileText },
+    { id: 'analytics', label: 'Data Analisa', icon: BarChart3 },
     { id: 'donors', label: 'Donatur', icon: Users },
     { id: 'settings', label: 'Pengaturan Sistem', icon: Settings },
   ];
@@ -221,19 +218,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               )}
             </div>
-
-            <div className="hidden md:block bg-emerald-950/70 border border-emerald-700/50 rounded-xl px-4 py-2 text-right shadow-inner">
-              <p className="text-xs text-emerald-300 font-medium">Total Kas Gabungan</p>
-              <p className="text-lg font-bold text-amber-300 font-mono">{formatRupiah(totalBalance)}</p>
-            </div>
-
-            <button
-              onClick={onOpenAddModal}
-              className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow-lg hidden sm:flex items-center space-x-2 transition transform active:scale-95 cursor-pointer"
-            >
-              <PlusCircle className="w-5 h-5" />
-              <span>+ Catat Transaksi</span>
-            </button>
           </div>
         </div>
 
@@ -275,14 +259,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </option>
               ))}
             </select>
-
-            <button
-              onClick={onOpenAddModal}
-              className="sm:hidden bg-amber-500 hover:bg-amber-400 text-emerald-950 p-2 rounded-lg font-bold shadow"
-              title="Tambah Transaksi"
-            >
-              <PlusCircle className="w-5 h-5" />
-            </button>
           </div>
         </div>
       </div>

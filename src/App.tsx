@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, BankAccount, Branch, CoaAccount } from './types';
-import { UNITS_DATA, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES } from './data/seedData';
+import React, { useState, useEffect, useRef } from 'react';
+import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, BankAccount, Branch, CoaAccount, FixedAsset } from './types';
+import { UNITS_DATA, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES, INITIAL_ASSETS } from './data/seedData';
 import { INITIAL_COA_ACCOUNTS } from './data/coaData';
 import { Navbar } from './components/Navbar';
 import { Dashboard } from './components/Dashboard';
@@ -15,8 +15,11 @@ import { SettingsView } from './components/SettingsView';
 import { TransactionFormView } from './components/TransactionFormView';
 import { ReceiptModal } from './components/ReceiptModal';
 import { PublicPortalView } from './components/PublicPortalView';
+import { LoginView } from './components/LoginView';
 import { GeneralLedgerView } from './components/GeneralLedgerView';
 import { CoaConsolidationView } from './components/CoaConsolidationView';
+import { AnalyticsView } from './components/AnalyticsView';
+import { AssetsView } from './components/AssetsView';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import {
@@ -106,7 +109,12 @@ export default function App() {
     return saved ? mergeUnitsWithDefaults(JSON.parse(saved)) : UNITS_DATA;
   });
 
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [assets, setAssets] = useState<FixedAsset[]>(() => {
+    const saved = localStorage.getItem('al_bilad_assets');
+    return saved ? JSON.parse(saved) : INITIAL_ASSETS;
+  });
+
+  const [activeTab, setActiveTab] = useState<string>('public-portal');
   const [selectedUnitFilter, setSelectedUnitFilter] = useState<UnitType | 'all'>('all');
   const [selectedLedgerAccountCode, setSelectedLedgerAccountCode] = useState<string | undefined>(undefined);
   
@@ -122,6 +130,8 @@ export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
+  const [enteredAdminSession, setEnteredAdminSession] = useState<boolean>(false);
+  const pendingLoginRedirectRef = useRef<boolean>(false);
 
   // Subscribe to Firebase Auth state & validate server connection on boot
   useEffect(() => {
@@ -171,6 +181,7 @@ export default function App() {
           cloudBudgets,
           cloudCoa,
           cloudUnits,
+          cloudAssets,
         ] = await Promise.all([
           fetchCollection<FoundationOfficial>('officials'),
           fetchCollection<FoundationDivision>('divisions'),
@@ -184,6 +195,7 @@ export default function App() {
           fetchCollection<Budget>('budgetItems'),
           fetchCollection<CoaAccount>('chartOfAccounts'),
           fetchCollection<UnitInfo>('units'),
+          fetchCollection<FixedAsset>('assets'),
         ]);
 
         if (!isMounted) return;
@@ -196,15 +208,24 @@ export default function App() {
         if (cloudBranches.length > 0) setBranches(cloudBranches);
         if (cloudCoa.length > 0) setCoaAccounts(cloudCoa);
         if (cloudUnits.length > 0) setUnits(mergeUnitsWithDefaults(cloudUnits));
+        setAssets(cloudAssets);
         setTransactions(cloudTrx);
         setDonationEvents(cloudEvents);
         setZiswafList(cloudZiswaf);
         setDonors(cloudDonors);
         setBudgets(cloudBudgets);
+
+        if (pendingLoginRedirectRef.current) {
+          pendingLoginRedirectRef.current = false;
+          setEnteredAdminSession(true);
+          setActiveTab('dashboard');
+        }
       } catch (err) {
         if (!isMounted) return;
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
+          pendingLoginRedirectRef.current = false;
+          setEnteredAdminSession(false);
           setAuthError('Akun Google ini belum terdaftar sebagai administrator Yayasan Masjid Al Bilad.');
         } else {
           console.warn('Error loading from cloud:', err);
@@ -277,15 +298,21 @@ export default function App() {
   }, [units]);
 
   useEffect(() => {
+    localStorage.setItem('al_bilad_assets', JSON.stringify(assets));
+  }, [assets]);
+
+  useEffect(() => {
     localStorage.setItem('al_bilad_dark', darkMode ? 'true' : 'false');
   }, [darkMode]);
 
   const handleGoogleSignIn = async () => {
     setIsSigningIn(true);
     setAuthError(null);
+    pendingLoginRedirectRef.current = true;
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      pendingLoginRedirectRef.current = false;
       const msg = err instanceof Error ? err.message : String(err);
       if (!msg.includes('popup-closed-by-user')) {
         setAuthError('Gagal masuk dengan Google. Silakan coba lagi.');
@@ -295,7 +322,23 @@ export default function App() {
     }
   };
 
+  const handleSwitchAccount = async () => {
+    pendingLoginRedirectRef.current = false;
+    setEnteredAdminSession(false);
+    setAuthError(null);
+    try {
+      await signOut(auth);
+    } catch {
+      // Ignore sign-out errors before switching account
+    }
+    await handleGoogleSignIn();
+  };
+
   const handleGoogleSignOut = async () => {
+    pendingLoginRedirectRef.current = false;
+    setEnteredAdminSession(false);
+    setAuthError(null);
+    setActiveTab('public-portal');
     await signOut(auth);
   };
 
@@ -496,6 +539,20 @@ export default function App() {
     persistWrite(saveDocument('units', updatedUnit));
   };
 
+  const handleSaveAsset = (asset: FixedAsset) => {
+    setAssets((prev) =>
+      prev.some((a) => a.id === asset.id)
+        ? prev.map((a) => (a.id === asset.id ? asset : a))
+        : [asset, ...prev]
+    );
+    persistWrite(saveDocument('assets', asset));
+  };
+
+  const handleDeleteAsset = (id: string) => {
+    setAssets((prev) => prev.filter((a) => a.id !== id));
+    persistWrite(deleteDocument('assets', id));
+  };
+
   const handleSyncAllCoaToFirestore = async (): Promise<{ ok: boolean; count: number; error?: string }> => {
     if (!authUser) {
       return { ok: false, count: 0, error: 'Silakan masuk dengan akun Google administrator terlebih dahulu.' };
@@ -519,69 +576,74 @@ export default function App() {
     setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
   };
 
-  if (!authReady || isLoading) {
+  if (!authReady) {
     return (
       <div className="min-h-screen bg-emerald-950 flex flex-col items-center justify-center text-white p-6">
         <div className="w-16 h-16 rounded-2xl bg-amber-500 flex items-center justify-center text-emerald-950 text-3xl font-black mb-4 animate-bounce shadow-xl">
           🕌
         </div>
-        <h2 className="text-xl font-bold font-serif mb-2">Yayasan Masjid Al Bilad</h2>
-        <p className="text-emerald-300 text-sm animate-pulse">Menghubungkan ke Database Cloud...</p>
+        <h2 className="text-xl font-bold font-serif mb-2">{settings.name || 'Yayasan Masjid Al Bilad'}</h2>
+        <p className="text-emerald-300 text-sm animate-pulse">Menyiapkan Portal Sistem...</p>
       </div>
     );
   }
 
-  if ((!authUser || authError) && activeTab !== 'public-portal') {
+  const isAdminSessionActive = enteredAdminSession && Boolean(authUser) && !authError;
+
+  // 1. Public Portal Landing Page (full-bleed entry point)
+  if (activeTab === 'public-portal') {
     return (
-      <div className="min-h-screen bg-emerald-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-2xl border border-emerald-800/30 text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-emerald-950 text-3xl font-black mx-auto shadow-lg">
-            🕌
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">
-              {settings.name || 'Yayasan Masjid Al Bilad'}
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Masuk dengan akun Google resmi untuk mengakses dan menyinkronkan data keuangan ke Cloud Firestore.
-            </p>
-          </div>
+      <div className={`min-h-screen font-sans antialiased selection:bg-emerald-600 selection:text-white ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        <PublicPortalView
+          donationEvents={donationEvents}
+          onPublicDonationSubmit={(trx, donor) => {
+            handleSaveTransaction(trx);
+            handleAddDonor(donor);
+          }}
+          onOpenLogin={() => setActiveTab('login')}
+          onSwitchToAdmin={() => setActiveTab('dashboard')}
+          isAdminSessionActive={isAdminSessionActive}
+          bankAccounts={bankAccounts}
+          settings={settings}
+          units={units}
+        />
+      </div>
+    );
+  }
 
-          {authError && (
-            <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl p-4 text-xs text-rose-700 dark:text-rose-300 space-y-2">
-              <p className="font-semibold">{authError}</p>
-              {authUser?.email && (
-                <p className="font-mono text-[11px] opacity-80">Akun aktif: {authUser.email}</p>
-              )}
-            </div>
-          )}
+  // 2. Dedicated Pengurus & Admin Login Page (or unauthenticated access to admin tabs)
+  if (activeTab === 'login' || !isAdminSessionActive) {
+    return (
+      <div className={`min-h-screen font-sans antialiased selection:bg-emerald-600 selection:text-white ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        <LoginView
+          settings={settings}
+          authUserEmail={authUser?.email}
+          authError={authError}
+          isSigningIn={isSigningIn}
+          isVerifyingAccess={Boolean(authUser) && isLoading}
+          selectedRole={currentUserRole}
+          onSelectRole={setCurrentUserRole}
+          onGoogleSignIn={handleGoogleSignIn}
+          onContinueWithSession={() => {
+            setEnteredAdminSession(true);
+            setActiveTab('dashboard');
+          }}
+          onSwitchAccount={handleSwitchAccount}
+          onBackToPortal={() => setActiveTab('public-portal')}
+        />
+      </div>
+    );
+  }
 
-          <div className="space-y-3">
-            {authUser && authError ? (
-              <button
-                onClick={handleGoogleSignOut}
-                className="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-3.5 px-6 rounded-2xl shadow-lg transition cursor-pointer text-sm"
-              >
-                Ganti Akun Google
-              </button>
-            ) : (
-              <button
-                onClick={handleGoogleSignIn}
-                disabled={isSigningIn}
-                className="w-full bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold py-3.5 px-6 rounded-2xl shadow-lg transition cursor-pointer text-sm"
-              >
-                {isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}
-              </button>
-            )}
-
-            <button
-              onClick={() => setActiveTab('public-portal')}
-              className="w-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 font-semibold py-3 px-6 rounded-2xl transition cursor-pointer text-sm"
-            >
-              Buka Portal Donasi Publik
-            </button>
-          </div>
+  // 3. Loading state for heavy admin cloud operations (e.g., reset/clear database)
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-emerald-950 flex flex-col items-center justify-center text-white p-6">
+        <div className="w-16 h-16 rounded-2xl bg-amber-500 flex items-center justify-center text-emerald-950 text-3xl font-black mb-4 animate-bounce shadow-xl">
+          🕌
         </div>
+        <h2 className="text-xl font-bold font-serif mb-2">{settings.name || 'Yayasan Masjid Al Bilad'}</h2>
+        <p className="text-emerald-300 text-sm animate-pulse">Menghubungkan ke Database Cloud...</p>
       </div>
     );
   }
@@ -589,31 +651,29 @@ export default function App() {
   return (
     <div className={`min-h-screen font-sans antialiased selection:bg-emerald-600 selection:text-white ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {/* Navbar */}
-      {activeTab !== 'public-portal' && (
-        <Navbar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          selectedUnitFilter={selectedUnitFilter}
-          setSelectedUnitFilter={setSelectedUnitFilter}
-          onOpenAddModal={() => {
-            setEditingTransaction(null);
-            setActiveTab('add-transaction');
-          }}
-          totalBalance={totalBalance}
-          notifications={notifications}
-          onMarkNotificationRead={handleMarkNotificationRead}
-          currentUserRole={currentUserRole}
-          setCurrentUserRole={setCurrentUserRole}
-          darkMode={darkMode}
-          setDarkMode={setDarkMode}
-          logoUrl={settings.logoUrl}
-          foundationName={settings.name}
-          authUserEmail={authUser?.email}
-          onSignIn={handleGoogleSignIn}
-          onSignOut={handleGoogleSignOut}
-          units={units}
-        />
-      )}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        selectedUnitFilter={selectedUnitFilter}
+        setSelectedUnitFilter={setSelectedUnitFilter}
+        onOpenAddModal={() => {
+          setEditingTransaction(null);
+          setActiveTab('add-transaction');
+        }}
+        totalBalance={totalBalance}
+        notifications={notifications}
+        onMarkNotificationRead={handleMarkNotificationRead}
+        currentUserRole={currentUserRole}
+        setCurrentUserRole={setCurrentUserRole}
+        darkMode={darkMode}
+        setDarkMode={setDarkMode}
+        logoUrl={settings.logoUrl}
+        foundationName={settings.name}
+        authUserEmail={authUser?.email}
+        onSignIn={handleGoogleSignIn}
+        onSignOut={handleGoogleSignOut}
+        units={units}
+      />
 
       {/* Main Content Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
@@ -715,6 +775,18 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'assets' && (
+          <AssetsView
+            assets={assets}
+            units={units}
+            coaAccounts={coaAccounts}
+            settings={settings}
+            selectedUnitFilter={selectedUnitFilter}
+            onSaveAsset={handleSaveAsset}
+            onDeleteAsset={handleDeleteAsset}
+          />
+        )}
+
         {activeTab === 'budget' && (
           <BudgetView
             budgets={budgets}
@@ -728,20 +800,26 @@ export default function App() {
           <ReportsView transactions={transactions} />
         )}
 
-        {activeTab === 'donors' && (
-          <DonorsView donors={donors} onAddDonor={handleAddDonor} />
+        {activeTab === 'analytics' && (
+          <AnalyticsView
+            transactions={transactions}
+            budgets={budgets}
+            coaAccounts={coaAccounts}
+            units={units}
+            donors={donors}
+            ziswafList={ziswafList}
+            settings={settings}
+            selectedUnitFilter={selectedUnitFilter}
+            onOpenAddModal={() => {
+              setEditingTransaction(null);
+              setActiveTab('add-transaction');
+            }}
+            setActiveTab={setActiveTab}
+          />
         )}
 
-        {activeTab === 'public-portal' && (
-          <PublicPortalView
-            donationEvents={donationEvents}
-            onPublicDonationSubmit={(trx, donor) => {
-              handleSaveTransaction(trx);
-              handleAddDonor(donor);
-            }}
-            onSwitchToAdmin={() => setActiveTab('dashboard')}
-            bankAccounts={bankAccounts}
-          />
+        {activeTab === 'donors' && (
+          <DonorsView donors={donors} onAddDonor={handleAddDonor} />
         )}
 
         {activeTab === 'settings' && (

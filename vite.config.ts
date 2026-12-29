@@ -49,7 +49,7 @@ export default defineConfig(() => {
           type: 'module',
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

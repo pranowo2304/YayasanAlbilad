@@ -1,4 +1,4 @@
-import { UnitInfo, Transaction, Budget, Donor, DonationEvent, AppNotification, ZiswafRecord, FoundationOfficial, FoundationDivision, SystemUser, FoundationSettings, BankAccount, Branch } from '../types';
+import { UnitInfo, Transaction, Budget, Donor, DonationEvent, AppNotification, ZiswafRecord, FoundationOfficial, FoundationDivision, SystemUser, FoundationSettings, BankAccount, Branch, FixedAsset } from '../types';
 
 export const UNITS_DATA: UnitInfo[] = [
   {
@@ -86,6 +86,7 @@ export const INITIAL_BUDGETS: Budget[] = [];
 export const INITIAL_DONORS: Donor[] = [];
 export const INITIAL_NOTIFICATIONS: AppNotification[] = [];
 export const INITIAL_ZISWAF: ZiswafRecord[] = [];
+export const INITIAL_ASSETS: FixedAsset[] = [];
 
 export const INITIAL_BANK_ACCOUNTS: BankAccount[] = [
   { id: 'BA-01', unit: 'masjid', bankName: 'Bank Syariah Indonesia (BSI)', accountNumber: '7123456789', accountHolder: 'Masjid Al Bilad' },

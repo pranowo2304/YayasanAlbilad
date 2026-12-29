@@ -1,20 +1,28 @@
 import React, { useState } from 'react';
-import { DonationEvent, Transaction, Donor, UnitType, BankAccount } from '../types';
+import { DonationEvent, Transaction, Donor, UnitInfo, UnitType, BankAccount, FoundationSettings } from '../types';
 import { UNITS_DATA } from '../data/seedData';
-import { Heart, Sparkles, CheckCircle2, ShieldCheck, QrCode, ArrowRight, Globe, CreditCard } from 'lucide-react';
+import { Heart, CheckCircle2, ShieldCheck, CreditCard, LogIn } from 'lucide-react';
 
 interface PublicPortalViewProps {
   donationEvents: DonationEvent[];
   onPublicDonationSubmit: (trx: Transaction, donor: Donor) => void;
+  onOpenLogin: () => void;
   onSwitchToAdmin: () => void;
+  isAdminSessionActive?: boolean;
   bankAccounts: BankAccount[];
+  settings?: FoundationSettings;
+  units?: UnitInfo[];
 }
 
 export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   donationEvents,
   onPublicDonationSubmit,
+  onOpenLogin,
   onSwitchToAdmin,
-  bankAccounts
+  isAdminSessionActive = false,
+  bankAccounts,
+  settings,
+  units = UNITS_DATA
 }) => {
   const [selectedEventId, setSelectedEventId] = useState<string>('general');
   const [donationType, setDonationType] = useState<'Infaq' | 'Shadaqah' | 'Wakaf' | 'Zakat'>('Infaq');
@@ -24,6 +32,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'Transfer Bank' | 'QRIS' | 'Tunai'>('QRIS');
   const [prayer, setPrayer] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [successSubmitted, setSuccessSubmitted] = useState(false);
 
   const formatRupiah = (val: number) => {
@@ -34,8 +43,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amount || Number(amount) <= 0 || !donorName) {
-      alert('Mohon isi nama lengkap dan nominal donasi yang valid.');
+    setValidationError(null);
+    if (!amount || Number(amount) <= 0 || !donorName.trim()) {
+      setValidationError('Mohon isi nama lengkap dan nominal donasi yang valid.');
       return;
     }
 
@@ -81,39 +91,55 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16">
       {/* Public Top Header */}
       <header className="bg-emerald-900 text-white shadow-lg sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 rounded-xl bg-amber-500 text-emerald-950 flex items-center justify-center font-bold text-xl shadow">
-              🕌
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className="h-11 w-11 rounded-xl bg-amber-500 text-emerald-950 flex items-center justify-center font-bold text-xl shadow shrink-0 overflow-hidden">
+              {settings?.logoUrl ? (
+                <img src={settings.logoUrl} alt={settings.name} className="h-9 w-9 object-contain" />
+              ) : (
+                <span>🕌</span>
+              )}
             </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] uppercase bg-amber-500 text-emerald-950 font-black px-2 py-0.5 rounded-full">
-                  Public Portal
-                </span>
-                <span className="text-xs text-emerald-200">Yayasan Masjid Al Bilad</span>
-              </div>
-              <h1 className="text-lg sm:text-xl font-serif font-bold">Donasi, Infaq & Wakaf Online</h1>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-xl font-serif font-bold truncate">
+                {settings?.name || 'Yayasan Masjid Al Bilad'}
+              </h1>
+              <p className="text-xs text-emerald-200 truncate">
+                Portal Publik · Donasi, Infaq & Wakaf Online
+              </p>
             </div>
           </div>
 
-          <button
-            onClick={onSwitchToAdmin}
-            className="bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition border border-emerald-700 flex items-center space-x-2 cursor-pointer shadow"
-          >
-            <ShieldCheck className="w-4 h-4 text-amber-400" />
-            <span>Kembali ke Dashboard Admin</span>
-          </button>
+          <div className="flex items-center space-x-2 shrink-0">
+            {isAdminSessionActive ? (
+              <button
+                type="button"
+                onClick={onSwitchToAdmin}
+                className="bg-amber-500 hover:bg-amber-400 text-emerald-950 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center space-x-2 cursor-pointer shadow whitespace-nowrap shrink-0"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Kembali ke Dashboard</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="bg-amber-500 hover:bg-amber-400 text-emerald-950 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center space-x-2 cursor-pointer shadow whitespace-nowrap shrink-0"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Login</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Hero Banner */}
       <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white py-12 px-4 sm:px-6 lg:px-8 text-center relative overflow-hidden">
-        <div className="max-w-3xl mx-auto space-y-4 relative z-10">
-          <div className="inline-flex items-center space-x-2 bg-emerald-900/60 border border-emerald-500/40 px-3 py-1 rounded-full text-xs font-semibold text-amber-300">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Salurkan Kebaikan & Amal Jariyah Anda</span>
-          </div>
+        <div className="max-w-3xl mx-auto space-y-3 relative z-10">
+          <p className="text-xs sm:text-sm font-semibold text-amber-300">
+            Portal Resmi · {settings?.name || 'Yayasan Masjid Al Bilad'}
+          </p>
           <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight">
             Mari Berinfaq dan Berwakaf untuk Kemaslahatan Ummat
           </h2>
@@ -137,22 +163,29 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </div>
             <div className="pt-4 flex justify-center space-x-4">
               <button
+                type="button"
                 onClick={resetForm}
                 className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-6 py-3 rounded-2xl shadow transition cursor-pointer text-sm"
               >
                 Berdonasi Lagi
               </button>
               <button
-                onClick={onSwitchToAdmin}
+                type="button"
+                onClick={isAdminSessionActive ? onSwitchToAdmin : onOpenLogin}
                 className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold px-6 py-3 rounded-2xl hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer text-sm"
               >
-                Lihat Laporan Publik
+                {isAdminSessionActive ? 'Kembali ke Dashboard' : 'Login Pengurus & Admin'}
               </button>
             </div>
           </div>
         ) : (
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-10 shadow-xl border border-slate-100 dark:border-slate-800">
             <form onSubmit={handleSubmit} className="space-y-8">
+              {validationError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {validationError}
+                </div>
+              )}
               {/* Step 1: Choose Donation Target (General vs Active Event) */}
               <div className="space-y-3">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
@@ -239,7 +272,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       onChange={(e) => setUnit(e.target.value as UnitType)}
                       className="w-full bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 rounded-2xl px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 cursor-pointer"
                     >
-                      {UNITS_DATA.map(u => (
+                      {units.map(u => (
                         <option key={u.id} value={u.id}>{u.name}</option>
                       ))}
                     </select>

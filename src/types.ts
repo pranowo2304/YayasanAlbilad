@@ -158,3 +158,34 @@ export interface CoaAccount {
   status: 'Aktif' | 'Nonaktif';
 }
 
+export type AssetCategory =
+  | 'Tanah & Wakaf'
+  | 'Bangunan & Gedung'
+  | 'Kendaraan'
+  | 'Peralatan & Mesin'
+  | 'Elektronik & IT'
+  | 'Furnitur & Inventaris';
+
+export type DepreciationMethod = 'straight_line' | 'declining_balance' | 'none';
+
+export type AssetCondition = 'Baik' | 'Perlu Perbaikan' | 'Rusak Berat' | 'Dihapusbukukan';
+
+export interface FixedAsset {
+  id: string;
+  assetCode: string;
+  name: string;
+  category: AssetCategory;
+  unit: UnitType;
+  acquisitionDate: string; // YYYY-MM-DD
+  acquisitionCost: number;
+  salvageValue: number;
+  usefulLifeYears: number;
+  depreciationMethod: DepreciationMethod;
+  condition: AssetCondition;
+  location: string;
+  custodian: string;
+  coaCode?: string;
+  notes?: string;
+}
+
+

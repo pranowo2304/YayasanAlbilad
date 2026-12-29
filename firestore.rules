@@ -250,6 +250,38 @@ service cloud.firestore {
         data.badgeColor is string && data.badgeColor.size() >= 1 && data.badgeColor.size() <= 150;
     }
 
+    function isValidFixedAsset(data, docId) {
+      return data.keys().hasAll([
+          'id', 'assetCode', 'name', 'category', 'unit', 'acquisitionDate',
+          'acquisitionCost', 'salvageValue', 'usefulLifeYears',
+          'depreciationMethod', 'condition', 'location', 'custodian'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'assetCode', 'name', 'category', 'unit', 'acquisitionDate',
+          'acquisitionCost', 'salvageValue', 'usefulLifeYears',
+          'depreciationMethod', 'condition', 'location', 'custodian',
+          'coaCode', 'notes'
+        ]) &&
+        data.id == docId &&
+        data.assetCode is string && data.assetCode.size() >= 1 && data.assetCode.size() <= 40 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.category is string && data.category in [
+          'Tanah & Wakaf', 'Bangunan & Gedung', 'Kendaraan',
+          'Peralatan & Mesin', 'Elektronik & IT', 'Furnitur & Inventaris'
+        ] &&
+        isValidUnit(data.unit) &&
+        data.acquisitionDate is string && data.acquisitionDate.size() >= 1 && data.acquisitionDate.size() <= 32 &&
+        data.acquisitionCost is number && data.acquisitionCost >= 0 &&
+        data.salvageValue is number && data.salvageValue >= 0 && data.salvageValue <= data.acquisitionCost &&
+        data.usefulLifeYears is number && data.usefulLifeYears >= 0 && data.usefulLifeYears <= 100 &&
+        data.depreciationMethod is string && data.depreciationMethod in ['straight_line', 'declining_balance', 'none'] &&
+        data.condition is string && data.condition in ['Baik', 'Perlu Perbaikan', 'Rusak Berat', 'Dihapusbukukan'] &&
+        data.location is string && data.location.size() <= 200 &&
+        data.custodian is string && data.custodian.size() <= 150 &&
+        isValidOptionalString(data, 'coaCode', 32) &&
+        isValidOptionalString(data, 'notes', 500);
+    }
+
     // --- Collection Rules ---
 
     // Startup connection check sentinel (read-only non-PII doc for signed-in clients)
@@ -416,6 +448,21 @@ service cloud.firestore {
           'name', 'shortName', 'description', 'leader', 'iconName', 'color', 'badgeColor'
         ]);
       allow delete: if isVerified() && isValidId(unitId) && isAdmin();
+    }
+
+    match /assets/{assetId} {
+      allow get: if isVerified() && isValidId(assetId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(assetId) && isValidFixedAsset(incoming(), assetId) && isAdmin();
+      allow update: if isVerified() && isValidId(assetId) && isValidFixedAsset(incoming(), assetId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'assetCode', 'name', 'category', 'unit', 'acquisitionDate',
+          'acquisitionCost', 'salvageValue', 'usefulLifeYears',
+          'depreciationMethod', 'condition', 'location', 'custodian',
+          'coaCode', 'notes'
+        ]);
+      allow delete: if isVerified() && isValidId(assetId) && isAdmin();
     }
   }
 }

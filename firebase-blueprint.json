@@ -215,6 +215,29 @@
         "badgeColor": { "type": "string", "maxLength": 150 }
       },
       "required": ["id", "name", "shortName", "description", "leader", "iconName", "color", "badgeColor"]
+    },
+    "FixedAsset": {
+      "title": "FixedAsset",
+      "description": "Fixed asset register entry with acquisition cost, depreciation parameters, and custodian metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetCode": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["Tanah & Wakaf", "Bangunan & Gedung", "Kendaraan", "Peralatan & Mesin", "Elektronik & IT", "Furnitur & Inventaris"] },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "acquisitionDate": { "type": "string", "maxLength": 32 },
+        "acquisitionCost": { "type": "number" },
+        "salvageValue": { "type": "number" },
+        "usefulLifeYears": { "type": "number" },
+        "depreciationMethod": { "type": "string", "enum": ["straight_line", "declining_balance", "none"] },
+        "condition": { "type": "string", "enum": ["Baik", "Perlu Perbaikan", "Rusak Berat", "Dihapusbukukan"] },
+        "location": { "type": "string", "maxLength": 200 },
+        "custodian": { "type": "string", "maxLength": 150 },
+        "coaCode": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "assetCode", "name", "category", "unit", "acquisitionDate", "acquisitionCost", "salvageValue", "usefulLifeYears", "depreciationMethod", "condition", "location", "custodian"]
     }
   },
   "firestore": {
@@ -273,6 +296,10 @@
     "units/{unitId}": {
       "schema": { "$ref": "#/entities/UnitInfo" },
       "description": "Editable metadata (name, short name, leader, description, icon, theme) for foundation units."
+    },
+    "assets/{assetId}": {
+      "schema": { "$ref": "#/entities/FixedAsset" },
+      "description": "Fixed assets registry with acquisition cost, depreciation schedule parameters, and book value tracking."
     }
   }
 }
