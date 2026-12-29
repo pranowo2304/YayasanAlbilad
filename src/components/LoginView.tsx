@@ -1,5 +1,6 @@
 import React from 'react';
 import { FoundationSettings, UserRole } from '../types';
+import { firebaseProjectId } from '../firebase';
 import { ArrowLeft, LogIn, ShieldCheck, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface LoginViewProps {
@@ -131,8 +132,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
           {authError && (
             <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-4 text-xs text-rose-700 dark:text-rose-300 flex items-start space-x-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="font-semibold">{authError}</p>
+              <div className="space-y-1.5">
+                <p className="font-semibold leading-relaxed">{authError}</p>
+                {authError.includes('Authorized domains') && (
+                  <a
+                    href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block underline font-semibold text-rose-800 dark:text-rose-200 hover:opacity-80"
+                  >
+                    Buka Firebase Console → Authorized domains
+                  </a>
+                )}
                 {authUserEmail && (
                   <p className="font-mono text-[11px] opacity-85">Akun aktif: {authUserEmail}</p>
                 )}

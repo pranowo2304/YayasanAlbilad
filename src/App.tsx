@@ -313,9 +313,36 @@ export default function App() {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       pendingLoginRedirectRef.current = false;
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code || '')
+          : '';
       const msg = err instanceof Error ? err.message : String(err);
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError('Gagal masuk dengan Google. Silakan coba lagi.');
+
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || msg.includes('popup-closed-by-user')) {
+        return;
+      }
+
+      if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
+        setAuthError(
+          `Domain "${host}" belum didaftarkan di Firebase Authentication. Tambahkan "${host}" di Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        setAuthError(
+          'Popup login Google diblokir oleh browser. Izinkan pop-up untuk situs ini di pengaturan browser lalu klik Masuk dengan Google lagi.'
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Koneksi jaringan terputus saat menghubungi Google Auth. Periksa internet Anda lalu coba lagi.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError('Metode login Google belum diaktifkan pada proyek Firebase Authentication.');
+      } else if (msg.includes('requests-from-referer') || code === 'auth/api-key-not-valid') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
+        setAuthError(
+          `Akses API Firebase dibatasi untuk domain "${host}". Periksa pembatasan HTTP Referrer API Key di Google Cloud Console.`
+        );
+      } else {
+        setAuthError(`Gagal masuk dengan Google${code ? ` (${code})` : ''}. Silakan coba lagi.`);
       }
     } finally {
       setIsSigningIn(false);

@@ -50,6 +50,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+          navigateFallbackDenylist: [/^\/__\/auth/],
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
