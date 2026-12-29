@@ -11,7 +11,29 @@ import {
   limit,
   writeBatch,
 } from 'firebase/firestore';
-import { DonationEvent } from '../types';
+import { DonationEvent, SystemUser, UserAccess } from '../types';
+
+export function normalizeUserEmailKey(email: string): string {
+  return email
+    .trim()
+    .toLowerCase()
+    .replace(/@/g, '__at__')
+    .replace(/[^a-z0-9_]/g, '_')
+    .slice(0, 128);
+}
+
+export function buildUserAccessRecord(user: SystemUser): UserAccess {
+  const normalizedEmail = user.email.trim().toLowerCase();
+  return {
+    id: normalizeUserEmailKey(normalizedEmail),
+    userId: user.id,
+    name: user.name.trim(),
+    email: normalizedEmail,
+    role: user.role,
+    unit: user.unit,
+    status: user.status,
+  };
+}
 
 export enum OperationType {
   CREATE = 'create',

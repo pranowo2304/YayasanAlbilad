@@ -15,11 +15,35 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isAdmin() {
+    function normalizeEmailKey(email) {
+      return email.lower().replace('@', '__at__').replace('[^a-z0-9_]', '_');
+    }
+
+    function isBootstrappedAdmin() {
       return isVerified() && (
         request.auth.token.email in ['dkmalbiladtv@gmail.com', 'pranowo.tfc@gmail.com'] ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
+    }
+
+    function hasActiveUserAccess() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.size() >= 3 &&
+        request.auth.token.email.size() <= 150 &&
+        exists(/databases/$(database)/documents/userAccess/$(normalizeEmailKey(request.auth.token.email))) &&
+        get(/databases/$(database)/documents/userAccess/$(normalizeEmailKey(request.auth.token.email))).data.status == 'Aktif';
+    }
+
+    function isSuperAdminUser() {
+      return isBootstrappedAdmin() || (
+        hasActiveUserAccess() &&
+        get(/databases/$(database)/documents/userAccess/$(normalizeEmailKey(request.auth.token.email))).data.role == 'Super Admin'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || hasActiveUserAccess();
     }
 
     function isValidId(id) {
@@ -178,6 +202,18 @@ service cloud.firestore {
         data.status is string && data.status in ['Aktif', 'Nonaktif'];
     }
 
+    function isValidUserAccess(data, docId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'email', 'role', 'unit', 'status']) &&
+        data.keys().hasOnly(['id', 'userId', 'name', 'email', 'role', 'unit', 'status']) &&
+        data.id == docId &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.role is string && data.role in ['Super Admin', 'Bendahara Masjid', 'Bendahara TK', 'Bendahara Pesantren'] &&
+        data.unit is string && data.unit in ['masjid', 'tk', 'pesantren', 'yayasan', 'all'] &&
+        data.status is string && data.status in ['Aktif', 'Nonaktif'];
+    }
+
     function isValidBankAccount(data, docId) {
       return data.keys().hasAll(['id', 'unit', 'bankName', 'accountNumber', 'accountHolder']) &&
         data.keys().hasOnly(['id', 'unit', 'bankName', 'accountNumber', 'accountHolder', 'qrCodeUrl']) &&
@@ -291,12 +327,12 @@ service cloud.firestore {
     }
 
     match /admins/{adminId} {
-      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(adminId) && isValidAdminAccount(incoming()) && isAdmin();
-      allow update: if isVerified() && isValidId(adminId) && isValidAdminAccount(incoming()) && isAdmin() &&
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isSuperAdminUser());
+      allow list: if isSuperAdminUser();
+      allow create: if isVerified() && isValidId(adminId) && isValidAdminAccount(incoming()) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(adminId) && isValidAdminAccount(incoming()) && isSuperAdminUser() &&
         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
-      allow delete: if isVerified() && isValidId(adminId) && isAdmin();
+      allow delete: if isVerified() && isValidId(adminId) && isSuperAdminUser();
     }
 
     match /transactions/{transactionId} {
@@ -323,7 +359,7 @@ service cloud.firestore {
       allow delete: if isVerified() && isValidId(budgetId) && isAdmin();
     }
 
-    // PII Collection: Donor contact info strictly admin-only
+    // PII Collection: Donor contact info strictly authorized staff/admin-only
     match /donors/{donorId} {
       allow get: if isVerified() && isValidId(donorId) && isAdmin();
       allow list: if isAdmin();
@@ -364,64 +400,78 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isVerified() && isValidId(settingId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(settingId) && isValidFoundationSettings(incoming()) && isAdmin();
-      allow update: if isVerified() && isValidId(settingId) && isValidFoundationSettings(incoming()) && isAdmin() &&
+      allow create: if isVerified() && isValidId(settingId) && isValidFoundationSettings(incoming()) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(settingId) && isValidFoundationSettings(incoming()) && isSuperAdminUser() &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'id', 'name', 'tagline', 'address', 'phone', 'email', 'website', 'establishedYear', 'vision', 'logoUrl'
         ]);
-      allow delete: if isVerified() && isValidId(settingId) && isAdmin();
+      allow delete: if isVerified() && isValidId(settingId) && isSuperAdminUser();
     }
 
-    // PII Collection: Officials phone numbers strictly admin-only
+    // PII Collection: Officials phone numbers strictly authorized staff/admin-only
     match /officials/{officialId} {
       allow get: if isVerified() && isValidId(officialId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(officialId) && isValidFoundationOfficial(incoming(), officialId) && isAdmin();
-      allow update: if isVerified() && isValidId(officialId) && isValidFoundationOfficial(incoming(), officialId) && isAdmin() &&
+      allow create: if isVerified() && isValidId(officialId) && isValidFoundationOfficial(incoming(), officialId) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(officialId) && isValidFoundationOfficial(incoming(), officialId) && isSuperAdminUser() &&
         incoming().id == existing().id &&
         incoming().diff(existing()).affectedKeys().hasOnly(['position', 'name', 'phone', 'unit']);
-      allow delete: if isVerified() && isValidId(officialId) && isAdmin();
+      allow delete: if isVerified() && isValidId(officialId) && isSuperAdminUser();
     }
 
     match /divisions/{divisionId} {
       allow get: if isVerified() && isValidId(divisionId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(divisionId) && isValidFoundationDivision(incoming(), divisionId) && isAdmin();
-      allow update: if isVerified() && isValidId(divisionId) && isValidFoundationDivision(incoming(), divisionId) && isAdmin() &&
+      allow create: if isVerified() && isValidId(divisionId) && isValidFoundationDivision(incoming(), divisionId) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(divisionId) && isValidFoundationDivision(incoming(), divisionId) && isSuperAdminUser() &&
         incoming().id == existing().id &&
         incoming().diff(existing()).affectedKeys().hasOnly(['unit', 'code', 'name', 'head', 'description']);
-      allow delete: if isVerified() && isValidId(divisionId) && isAdmin();
+      allow delete: if isVerified() && isValidId(divisionId) && isSuperAdminUser();
     }
 
-    // PII & RBAC Collection: System users strictly admin-only
+    // PII & RBAC Collection: Master User & Role strictly Super Admin managed
     match /users/{userId} {
       allow get: if isVerified() && isValidId(userId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(userId) && isValidSystemUser(incoming(), userId) && isAdmin();
-      allow update: if isVerified() && isValidId(userId) && isValidSystemUser(incoming(), userId) && isAdmin() &&
+      allow create: if isVerified() && isValidId(userId) && isValidSystemUser(incoming(), userId) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(userId) && isValidSystemUser(incoming(), userId) && isSuperAdminUser() &&
         incoming().id == existing().id &&
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'unit', 'status']);
-      allow delete: if isVerified() && isValidId(userId) && isAdmin();
+      allow delete: if isVerified() && isValidId(userId) && isSuperAdminUser();
+    }
+
+    // PII & RBAC Lookup Collection: Deterministic email-keyed access mirror of Master User & Role
+    match /userAccess/{emailKey} {
+      allow get: if isVerified() && isValidId(emailKey) && (
+        isSuperAdminUser() ||
+        (request.auth.token.email is string && emailKey == normalizeEmailKey(request.auth.token.email))
+      );
+      allow list: if isSuperAdminUser();
+      allow create: if isVerified() && isValidId(emailKey) && isValidUserAccess(incoming(), emailKey) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(emailKey) && isValidUserAccess(incoming(), emailKey) && isSuperAdminUser() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'name', 'email', 'role', 'unit', 'status']);
+      allow delete: if isVerified() && isValidId(emailKey) && isSuperAdminUser();
     }
 
     match /bankAccounts/{bankId} {
       allow get: if isVerified() && isValidId(bankId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(bankId) && isValidBankAccount(incoming(), bankId) && isAdmin();
-      allow update: if isVerified() && isValidId(bankId) && isValidBankAccount(incoming(), bankId) && isAdmin() &&
+      allow create: if isVerified() && isValidId(bankId) && isValidBankAccount(incoming(), bankId) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(bankId) && isValidBankAccount(incoming(), bankId) && isSuperAdminUser() &&
         incoming().id == existing().id &&
         incoming().diff(existing()).affectedKeys().hasOnly(['unit', 'bankName', 'accountNumber', 'accountHolder', 'qrCodeUrl']);
-      allow delete: if isVerified() && isValidId(bankId) && isAdmin();
+      allow delete: if isVerified() && isValidId(bankId) && isSuperAdminUser();
     }
 
     match /branches/{branchId} {
       allow get: if isVerified() && isValidId(branchId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(branchId) && isValidBranch(incoming(), branchId) && isAdmin();
-      allow update: if isVerified() && isValidId(branchId) && isValidBranch(incoming(), branchId) && isAdmin() &&
+      allow create: if isVerified() && isValidId(branchId) && isValidBranch(incoming(), branchId) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(branchId) && isValidBranch(incoming(), branchId) && isSuperAdminUser() &&
         incoming().id == existing().id &&
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'address', 'manager', 'status']);
-      allow delete: if isVerified() && isValidId(branchId) && isAdmin();
+      allow delete: if isVerified() && isValidId(branchId) && isSuperAdminUser();
     }
 
     match /chartOfAccounts/{accountId} {
@@ -441,13 +491,13 @@ service cloud.firestore {
     match /units/{unitId} {
       allow get: if isVerified() && isValidId(unitId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(unitId) && isValidUnitInfo(incoming(), unitId) && isAdmin();
-      allow update: if isVerified() && isValidId(unitId) && isValidUnitInfo(incoming(), unitId) && isAdmin() &&
+      allow create: if isVerified() && isValidId(unitId) && isValidUnitInfo(incoming(), unitId) && isSuperAdminUser();
+      allow update: if isVerified() && isValidId(unitId) && isValidUnitInfo(incoming(), unitId) && isSuperAdminUser() &&
         incoming().id == existing().id &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'shortName', 'description', 'leader', 'iconName', 'color', 'badgeColor'
         ]);
-      allow delete: if isVerified() && isValidId(unitId) && isAdmin();
+      allow delete: if isVerified() && isValidId(unitId) && isSuperAdminUser();
     }
 
     match /assets/{assetId} {

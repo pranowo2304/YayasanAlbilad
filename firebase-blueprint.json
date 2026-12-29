@@ -141,6 +141,21 @@
       },
       "required": ["id", "name", "email", "role", "unit", "status"]
     },
+    "UserAccess": {
+      "title": "UserAccess",
+      "description": "Email-keyed RBAC lookup document mirroring Master User & Role for verified login authorization.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 150 },
+        "email": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["Super Admin", "Bendahara Masjid", "Bendahara TK", "Bendahara Pesantren"] },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan", "all"] },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] }
+      },
+      "required": ["id", "userId", "name", "email", "role", "unit", "status"]
+    },
     "BankAccount": {
       "title": "BankAccount",
       "description": "Official foundation donation bank accounts and QRIS details.",
@@ -275,7 +290,11 @@
     },
     "users/{userId}": {
       "schema": { "$ref": "#/entities/SystemUser" },
-      "description": "System user RBAC records (PII) strictly restricted to verified foundation admins."
+      "description": "System user RBAC records (PII) strictly managed by Super Admin."
+    },
+    "userAccess/{emailKey}": {
+      "schema": { "$ref": "#/entities/UserAccess" },
+      "description": "Normalized email-keyed RBAC lookup mirror allowing verified registered users to sign in and read their own role."
     },
     "bankAccounts/{bankId}": {
       "schema": { "$ref": "#/entities/BankAccount" },

@@ -107,6 +107,16 @@ export interface SystemUser {
   status: 'Aktif' | 'Nonaktif';
 }
 
+export interface UserAccess {
+  id: string; // normalized email key
+  userId: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  unit: UnitType | 'all';
+  status: 'Aktif' | 'Nonaktif';
+}
+
 export interface FoundationSettings {
   id?: string;
   name: string;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, BankAccount, Branch, CoaAccount, FixedAsset } from './types';
+import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserAccess, BankAccount, Branch, CoaAccount, FixedAsset } from './types';
 import { UNITS_DATA, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES, INITIAL_ASSETS } from './data/seedData';
 import { INITIAL_COA_ACCOUNTS } from './data/coaData';
 import { Navbar } from './components/Navbar';
@@ -20,7 +20,16 @@ import { GeneralLedgerView } from './components/GeneralLedgerView';
 import { CoaConsolidationView } from './components/CoaConsolidationView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { AssetsView } from './components/AssetsView';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signOut,
+  User,
+} from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import {
   fetchCollection,
@@ -30,7 +39,11 @@ import {
   saveDocumentsBatch,
   deleteDocument,
   checkFirestoreConnection,
+  normalizeUserEmailKey,
+  buildUserAccessRecord,
 } from './services/firestoreService';
+
+const BOOTSTRAPPED_ADMIN_EMAILS = ['dkmalbiladtv@gmail.com', 'pranowo.tfc@gmail.com'];
 
 export default function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
@@ -129,8 +142,11 @@ export default function App() {
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
   const [enteredAdminSession, setEnteredAdminSession] = useState<boolean>(false);
+  const [resolvedUserAccess, setResolvedUserAccess] = useState<UserAccess | null>(null);
+  const [authRefreshTick, setAuthRefreshTick] = useState<number>(0);
   const pendingLoginRedirectRef = useRef<boolean>(false);
 
   // Subscribe to Firebase Auth state & validate server connection on boot
@@ -140,6 +156,9 @@ export default function App() {
       setAuthUser(user);
       setAuthReady(true);
       setAuthError(null);
+      if (!user) {
+        setResolvedUserAccess(null);
+      }
     });
     return unsubscribe;
   }, []);
@@ -153,6 +172,7 @@ export default function App() {
       setIsLoading(true);
       try {
         if (!authUser) {
+          setResolvedUserAccess(null);
           // Public portal read-only sync for active donation campaigns
           try {
             const activeEvents = await fetchActiveDonationEvents();
@@ -165,7 +185,51 @@ export default function App() {
           return;
         }
 
-        // Verify admin access on a single document before querying all collections
+        // Require verified email before accessing protected Firestore data
+        if (!authUser.emailVerified) {
+          pendingLoginRedirectRef.current = false;
+          setEnteredAdminSession(false);
+          setResolvedUserAccess(null);
+          return;
+        }
+
+        const normalizedEmail = (authUser.email || '').trim().toLowerCase();
+        const isBootstrappedAdmin = BOOTSTRAPPED_ADMIN_EMAILS.includes(normalizedEmail);
+
+        // Look up registered Master User access record for this signed-in email
+        let ownAccess: UserAccess | null = null;
+        if (normalizedEmail) {
+          try {
+            ownAccess = await fetchDocument<UserAccess>(
+              'userAccess',
+              normalizeUserEmailKey(normalizedEmail)
+            );
+          } catch {
+            ownAccess = null;
+          }
+        }
+
+        if (!isMounted) return;
+        setResolvedUserAccess(ownAccess);
+
+        if (ownAccess) {
+          if (ownAccess.status !== 'Aktif' && !isBootstrappedAdmin) {
+            pendingLoginRedirectRef.current = false;
+            setEnteredAdminSession(false);
+            setAuthError(
+              'Status akun Anda di Master User & Role saat ini Nonaktif. Hubungi Super Admin untuk mengaktifkan kembali.'
+            );
+            return;
+          }
+          setCurrentUserRole(ownAccess.role);
+          if (ownAccess.role === 'Super Admin') {
+            setSelectedUnitFilter('all');
+          } else if (ownAccess.unit !== 'all' && ownAccess.unit !== 'yayasan') {
+            setSelectedUnitFilter(ownAccess.unit);
+          }
+        }
+
+        // Verify staff/admin access on a single document before querying all collections
         const cloudSettings = await fetchDocument<FoundationSettings>('settings', 'main');
 
         const [
@@ -226,7 +290,9 @@ export default function App() {
         if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
           pendingLoginRedirectRef.current = false;
           setEnteredAdminSession(false);
-          setAuthError('Akun Google ini belum terdaftar sebagai administrator Yayasan Masjid Al Bilad.');
+          setAuthError(
+            'Akun email ini belum terdaftar sebagai user aktif di Master User & Role Yayasan Masjid Al Bilad. Hubungi Super Admin untuk mendaftarkan email Anda.'
+          );
         } else {
           console.warn('Error loading from cloud:', err);
         }
@@ -238,7 +304,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [authReady, authUser]);
+  }, [authReady, authUser, authRefreshTick]);
 
   // Persist local cache only (never write to Firestore inside state effects)
   useEffect(() => {
@@ -305,9 +371,166 @@ export default function App() {
     localStorage.setItem('al_bilad_dark', darkMode ? 'true' : 'false');
   }, [darkMode]);
 
+  const handleEmailSignIn = async (email: string, password: string) => {
+    setIsSigningIn(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    pendingLoginRedirectRef.current = true;
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      if (!cred.user.emailVerified) {
+        pendingLoginRedirectRef.current = false;
+        setAuthNotice(
+          'Email Anda belum diverifikasi. Silakan buka kotak masuk email Anda dan klik tautan verifikasi, lalu tekan "Saya Sudah Verifikasi (Cek Ulang)".'
+        );
+      }
+    } catch (err) {
+      pendingLoginRedirectRef.current = false;
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code || '')
+          : '';
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        setAuthError(
+          'Email atau password salah. Jika email Anda baru didaftarkan di Master User & Role dan belum pernah membuat password, silakan pilih tab "Aktivasi Akun Baru".'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Login Email/Password belum diaktifkan di Firebase Console → Authentication → Sign-in method.'
+        );
+      } else if (code === 'auth/too-many-requests') {
+        setAuthError('Terlalu banyak percobaan gagal. Tunggu beberapa saat lalu coba lagi.');
+      } else if (code === 'auth/invalid-email') {
+        setAuthError('Format email tidak valid.');
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Koneksi jaringan terganggu saat menghubungi layanan autentikasi.');
+      } else {
+        setAuthError(`Gagal masuk dengan email & password${code ? ` (${code})` : ''}.`);
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleEmailActivate = async (email: string, password: string) => {
+    setIsSigningIn(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    pendingLoginRedirectRef.current = false;
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      await sendEmailVerification(cred.user);
+      setAuthNotice(
+        'Password berhasil dibuat dan tautan verifikasi telah dikirim ke email Anda. Klik tautan di email tersebut lalu tekan "Saya Sudah Verifikasi (Cek Ulang)".'
+      );
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code || '')
+          : '';
+      if (code === 'auth/email-already-in-use') {
+        setAuthError(
+          'Email ini sudah pernah diaktivasi sebelumnya. Silakan masuk di tab "Masuk Akun User" atau klik "Lupa password?".'
+        );
+      } else if (code === 'auth/weak-password') {
+        setAuthError('Password terlalu lemah. Gunakan minimal 6 karakter.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Login Email/Password belum diaktifkan di Firebase Console → Authentication → Sign-in method.'
+        );
+      } else if (code === 'auth/invalid-email') {
+        setAuthError('Format email tidak valid.');
+      } else {
+        setAuthError(`Gagal mengaktifkan akun${code ? ` (${code})` : ''}.`);
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handlePasswordReset = async (email: string) => {
+    setIsSigningIn(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+      setAuthNotice(
+        'Permintaan reset password diproses. Jika email terdaftar, silakan periksa kotak masuk atau folder spam email Anda.'
+      );
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code || '')
+          : '';
+      if (code === 'auth/invalid-email') {
+        setAuthError('Format alamat email tidak valid.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Login Email/Password belum diaktifkan di Firebase Console → Authentication → Sign-in method.'
+        );
+      } else {
+        setAuthError(`Gagal mengirim tautan reset password${code ? ` (${code})` : ''}.`);
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!auth.currentUser) return;
+    setIsSigningIn(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setAuthNotice('Tautan verifikasi email berhasil dikirim ulang. Periksa inbox atau folder spam Anda.');
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code || '')
+          : '';
+      if (code === 'auth/too-many-requests') {
+        setAuthError('Terlalu sering meminta kirim ulang. Tunggu 1 menit lalu coba lagi.');
+      } else {
+        setAuthError('Gagal mengirim ulang email verifikasi. Silakan coba lagi.');
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleRecheckVerification = async () => {
+    if (!auth.currentUser) return;
+    setIsSigningIn(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      if (auth.currentUser.emailVerified) {
+        pendingLoginRedirectRef.current = true;
+        setAuthUser(auth.currentUser);
+        setAuthRefreshTick((tick) => tick + 1);
+      } else {
+        setAuthError(
+          'Email Anda belum terverifikasi. Klik tautan verifikasi yang dikirim ke inbox email Anda terlebih dahulu.'
+        );
+      }
+    } catch {
+      setAuthError('Gagal memeriksa status verifikasi email. Silakan coba lagi.');
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setIsSigningIn(true);
     setAuthError(null);
+    setAuthNotice(null);
     pendingLoginRedirectRef.current = true;
     try {
       await signInWithPopup(auth, googleProvider);
@@ -353,6 +576,8 @@ export default function App() {
     pendingLoginRedirectRef.current = false;
     setEnteredAdminSession(false);
     setAuthError(null);
+    setAuthNotice(null);
+    setResolvedUserAccess(null);
     try {
       await signOut(auth);
     } catch {
@@ -361,10 +586,21 @@ export default function App() {
     await handleGoogleSignIn();
   };
 
+  const handleSignOutToLogin = async () => {
+    pendingLoginRedirectRef.current = false;
+    setEnteredAdminSession(false);
+    setAuthError(null);
+    setAuthNotice(null);
+    setResolvedUserAccess(null);
+    await signOut(auth);
+  };
+
   const handleGoogleSignOut = async () => {
     pendingLoginRedirectRef.current = false;
     setEnteredAdminSession(false);
     setAuthError(null);
+    setAuthNotice(null);
+    setResolvedUserAccess(null);
     setActiveTab('public-portal');
     await signOut(auth);
   };
@@ -464,6 +700,7 @@ export default function App() {
           ...INITIAL_OFFICIALS.map(o => saveDocument('officials', o)),
           ...INITIAL_DIVISIONS.map(d => saveDocument('divisions', d)),
           ...INITIAL_USERS.map(u => saveDocument('users', u)),
+          ...INITIAL_USERS.map(u => saveDocument('userAccess', buildUserAccessRecord(u))),
           ...INITIAL_BANK_ACCOUNTS.map(ba => saveDocument('bankAccounts', ba)),
           ...INITIAL_BRANCHES.map(br => saveDocument('branches', br)),
           ...INITIAL_TRANSACTIONS.map(t => saveDocument('transactions', t)),
@@ -599,6 +836,33 @@ export default function App() {
     }
   };
 
+  const handleSyncAllUsersToAccess = async (): Promise<{ ok: boolean; count: number; error?: string }> => {
+    if (!authUser) {
+      return { ok: false, count: 0, error: 'Silakan masuk dengan akun Super Admin terlebih dahulu.' };
+    }
+    try {
+      const normalizedUsers = users.map((u) => ({
+        ...u,
+        email: u.email.trim().toLowerCase(),
+      }));
+      await saveDocumentsBatch('users', normalizedUsers);
+      await saveDocumentsBatch(
+        'userAccess',
+        normalizedUsers.map((u) => buildUserAccessRecord(u))
+      );
+      return { ok: true, count: normalizedUsers.length };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        count: 0,
+        error: msg.includes('Missing or insufficient permissions')
+          ? 'Hanya Super Admin yang memiliki izin menyinkronkan Master User ke Cloud Firestore.'
+          : 'Terjadi kesalahan saat menyinkronkan daftar user ke Firestore.',
+      };
+    }
+  };
+
   const handleMarkNotificationRead = (id: string) => {
     setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
   };
@@ -615,7 +879,13 @@ export default function App() {
     );
   }
 
-  const isAdminSessionActive = enteredAdminSession && Boolean(authUser) && !authError;
+  const isSuperAdminAccount = Boolean(
+    authUser?.email &&
+      (BOOTSTRAPPED_ADMIN_EMAILS.includes(authUser.email.trim().toLowerCase()) ||
+        resolvedUserAccess?.role === 'Super Admin')
+  );
+  const isAdminSessionActive =
+    enteredAdminSession && Boolean(authUser) && Boolean(authUser?.emailVerified) && !authError;
 
   // 1. Public Portal Landing Page (full-bleed entry point)
   if (activeTab === 'public-portal') {
@@ -645,18 +915,32 @@ export default function App() {
         <LoginView
           settings={settings}
           authUserEmail={authUser?.email}
+          authEmailVerified={Boolean(authUser?.emailVerified)}
+          resolvedUserAccess={resolvedUserAccess}
+          isSuperAdminAccount={isSuperAdminAccount}
           authError={authError}
+          authNotice={authNotice}
           isSigningIn={isSigningIn}
-          isVerifyingAccess={Boolean(authUser) && isLoading}
+          isVerifyingAccess={Boolean(authUser) && Boolean(authUser?.emailVerified) && isLoading}
           selectedRole={currentUserRole}
           onSelectRole={setCurrentUserRole}
+          onEmailSignIn={handleEmailSignIn}
+          onEmailActivate={handleEmailActivate}
+          onPasswordReset={handlePasswordReset}
+          onResendVerification={handleResendVerification}
+          onRecheckVerification={handleRecheckVerification}
           onGoogleSignIn={handleGoogleSignIn}
           onContinueWithSession={() => {
             setEnteredAdminSession(true);
             setActiveTab('dashboard');
           }}
           onSwitchAccount={handleSwitchAccount}
+          onSignOutAccount={handleSignOutToLogin}
           onBackToPortal={() => setActiveTab('public-portal')}
+          onClearMessages={() => {
+            setAuthError(null);
+            setAuthNotice(null);
+          }}
         />
       </div>
     );
@@ -884,17 +1168,38 @@ export default function App() {
             }}
             users={users}
             onSaveUser={(u) => {
+              const cleanedUser: SystemUser = {
+                ...u,
+                email: u.email.trim().toLowerCase(),
+              };
+              const previousUser = users.find((usr) => usr.id === cleanedUser.id);
               setUsers((prev) =>
-                prev.some((usr) => usr.id === u.id)
-                  ? prev.map((usr) => (usr.id === u.id ? u : usr))
-                  : [u, ...prev]
+                prev.some((usr) => usr.id === cleanedUser.id)
+                  ? prev.map((usr) => (usr.id === cleanedUser.id ? cleanedUser : usr))
+                  : [cleanedUser, ...prev]
               );
-              persistWrite(saveDocument('users', u));
+              persistWrite(saveDocument('users', cleanedUser));
+              persistWrite(saveDocument('userAccess', buildUserAccessRecord(cleanedUser)));
+              if (
+                previousUser &&
+                previousUser.email.trim().toLowerCase() !== cleanedUser.email
+              ) {
+                persistWrite(
+                  deleteDocument('userAccess', normalizeUserEmailKey(previousUser.email))
+                );
+              }
             }}
             onDeleteUser={(id) => {
+              const targetUser = users.find((u) => u.id === id);
               setUsers((prev) => prev.filter((u) => u.id !== id));
               persistWrite(deleteDocument('users', id));
+              if (targetUser?.email) {
+                persistWrite(
+                  deleteDocument('userAccess', normalizeUserEmailKey(targetUser.email))
+                );
+              }
             }}
+            onSyncUsersToAccess={handleSyncAllUsersToAccess}
             bankAccounts={bankAccounts}
             onSaveBankAccount={(acc) => {
               setBankAccounts((prev) =>

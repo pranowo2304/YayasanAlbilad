@@ -15,6 +15,7 @@ interface SettingsViewProps {
   users: SystemUser[];
   onSaveUser: (user: SystemUser) => void;
   onDeleteUser: (id: string) => void;
+  onSyncUsersToAccess?: () => Promise<{ ok: boolean; count: number; error?: string }>;
   bankAccounts: BankAccount[];
   onSaveBankAccount: (account: BankAccount) => void;
   onDeleteBankAccount: (id: string) => void;
@@ -37,6 +38,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   users,
   onSaveUser,
   onDeleteUser,
+  onSyncUsersToAccess,
   bankAccounts,
   onSaveBankAccount,
   onDeleteBankAccount,
@@ -81,6 +83,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [userUnit, setUserUnit] = useState<UnitType | 'all'>('all');
   const [userStatus, setUserStatus] = useState<'Aktif' | 'Nonaktif'>('Aktif');
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [isSyncingUsers, setIsSyncingUsers] = useState(false);
+  const [userSyncFeedback, setUserSyncFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
   // Bank Account Form State
   const [editingBankId, setEditingBankId] = useState<string | null>(null);
@@ -862,19 +866,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Tab 4: Master User & Roles */}
       {activeSubTab === 'users' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white font-serif">Master User & Role Sistem Keuangan</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Pengelolaan hak akses administrator, bendahara yayasan, dan bendahara unit lembaga</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Email user berstatus Aktif di daftar ini otomatis dapat digunakan untuk login (Email & Password atau Google).</p>
             </div>
-            <button
-              onClick={openAddUser}
-              className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah User Baru</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {onSyncUsersToAccess && (
+                <button
+                  type="button"
+                  disabled={isSyncingUsers}
+                  onClick={async () => {
+                    setIsSyncingUsers(true);
+                    setUserSyncFeedback(null);
+                    const result = await onSyncUsersToAccess();
+                    setUserSyncFeedback({
+                      ok: result.ok,
+                      message: result.ok
+                        ? `${result.count} akun user berhasil disinkronkan ke akses login Cloud.`
+                        : result.error || 'Gagal menyinkronkan akses login user.',
+                    });
+                    setIsSyncingUsers(false);
+                  }}
+                  className="bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold px-3.5 py-2.5 rounded-xl transition flex items-center space-x-2 cursor-pointer text-xs sm:text-sm disabled:opacity-60"
+                >
+                  <Database className="w-4 h-4" />
+                  <span>{isSyncingUsers ? 'Menyinkronkan...' : 'Sinkronkan Akses Login'}</span>
+                </button>
+              )}
+              <button
+                onClick={openAddUser}
+                className="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center space-x-2 cursor-pointer text-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tambah User Baru</span>
+              </button>
+            </div>
           </div>
+
+          {userSyncFeedback && (
+            <div
+              className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
+                userSyncFeedback.ok
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              {userSyncFeedback.message}
+            </div>
+          )}
 
           {isUserModalOpen && (
             <form onSubmit={handleUserSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border-2 border-emerald-200 dark:border-emerald-800 space-y-4">
