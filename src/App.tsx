@@ -29,7 +29,7 @@ import {
   signOut,
   User,
 } from 'firebase/auth';
-import { auth, googleProvider, provisionUserAuthAccount } from './firebase';
+import { auth, firebaseAuthDomain, googleProvider, provisionUserAuthAccount } from './firebase';
 import {
   fetchCollection,
   fetchActiveDonationEvents,
@@ -184,14 +184,6 @@ export default function App() {
           return;
         }
 
-        // Require verified email before accessing protected Firestore data
-        if (!authUser.emailVerified) {
-          pendingLoginRedirectRef.current = false;
-          setEnteredAdminSession(false);
-          setResolvedUserAccess(null);
-          return;
-        }
-
         const normalizedEmail = (authUser.email || '').trim().toLowerCase();
         const isBootstrappedAdmin = BOOTSTRAPPED_ADMIN_EMAILS.includes(normalizedEmail);
 
@@ -210,6 +202,20 @@ export default function App() {
 
         if (!isMounted) return;
         setResolvedUserAccess(ownAccess);
+
+        const isProvisionedAccount = Boolean(
+          ownAccess &&
+            ownAccess.status === 'Aktif' &&
+            ownAccess.authUid &&
+            ownAccess.authUid === authUser.uid
+        );
+
+        // Require either a verified email OR a Super-Admin-provisioned UID binding
+        if (!authUser.emailVerified && !isProvisionedAccount) {
+          pendingLoginRedirectRef.current = false;
+          setEnteredAdminSession(false);
+          return;
+        }
 
         if (ownAccess) {
           if (ownAccess.status !== 'Aktif' && !isBootstrappedAdmin) {
@@ -376,12 +382,31 @@ export default function App() {
     setAuthNotice(null);
     pendingLoginRedirectRef.current = true;
     try {
-      const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      const normalizedEmail = email.trim().toLowerCase();
+      const cred = await signInWithEmailAndPassword(auth, normalizedEmail, password);
       if (!cred.user.emailVerified) {
-        pendingLoginRedirectRef.current = false;
-        setAuthNotice(
-          'Email Anda belum diverifikasi. Silakan buka kotak masuk email Anda dan klik tautan verifikasi, lalu tekan "Saya Sudah Verifikasi (Cek Ulang)".'
-        );
+        let isProvisioned = false;
+        try {
+          const ownAccess = await fetchDocument<UserAccess>(
+            'userAccess',
+            normalizeUserEmailKey(normalizedEmail)
+          );
+          isProvisioned = Boolean(
+            ownAccess &&
+              ownAccess.status === 'Aktif' &&
+              ownAccess.authUid &&
+              ownAccess.authUid === cred.user.uid
+          );
+        } catch {
+          isProvisioned = false;
+        }
+
+        if (!isProvisioned) {
+          pendingLoginRedirectRef.current = false;
+          setAuthNotice(
+            'Email Anda belum diverifikasi. Periksa Inbox/Spam untuk tautan verifikasi, atau minta Super Admin mengklik Aktivasi di Master User & Role agar akun langsung aktif.'
+          );
+        }
       }
     } catch (err) {
       pendingLoginRedirectRef.current = false;
@@ -852,12 +877,13 @@ export default function App() {
     }
 
     try {
-      await provisionUserAuthAccount(normalizedEmail, initialPassword);
+      const provision = await provisionUserAuthAccount(normalizedEmail, initialPassword);
 
       const activatedUser: SystemUser = {
         ...targetUser,
         email: normalizedEmail,
         status: 'Aktif',
+        authUid: provision.uid,
       };
       setUsers((prev) => prev.map((usr) => (usr.id === activatedUser.id ? activatedUser : usr)));
       await Promise.all([
@@ -865,19 +891,34 @@ export default function App() {
         saveDocument('userAccess', buildUserAccessRecord(activatedUser)),
       ]);
 
+      const senderAddress = `noreply@${firebaseAuthDomain}`;
+      const actionLabel =
+        provision.mode === 'linked_existing'
+          ? `Akun login ${activatedUser.name} (${normalizedEmail}) berhasil ditautkan & diaktifkan langsung oleh Super Admin.`
+          : `Akun login ${activatedUser.name} (${normalizedEmail}) berhasil diaktivasi oleh Super Admin.`;
+
+      let emailNote = '';
+      if (provision.alreadyEmailVerified) {
+        emailNote = ' Email sudah berstatus terverifikasi — user bisa langsung login sekarang.';
+      } else if (provision.verificationEmailSent) {
+        emailNote = ` User sudah bisa LANGSUNG LOGIN memakai email & password ini tanpa menunggu email. (Email verifikasi opsional juga telah dipicu dari ${senderAddress}; jika tidak muncul di Kotak Masuk, cek folder Spam/Promosi.)`;
+      } else {
+        emailNote = ` User sudah bisa LANGSUNG LOGIN memakai email & password ini tanpa menunggu email. (Catatan: email verifikasi Firebase tidak terkirim${provision.verificationEmailError ? ` [${provision.verificationEmailError}]` : ''}, namun tidak menghalangi login karena akun sudah disahkan Super Admin.)`;
+      }
+
       return {
         ok: true,
-        message: `Akun login untuk ${activatedUser.name} (${normalizedEmail}) berhasil diaktivasi. Tautan verifikasi email telah dikirim ke inbox user tersebut.`,
+        message: `${actionLabel}${emailNote}`,
       };
     } catch (err) {
       const code =
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: string }).code || '')
           : '';
-      if (code === 'auth/email-already-in-use') {
+      if (code === 'auth/email-already-in-use-wrong-password' || code === 'auth/email-already-in-use') {
         return {
           ok: false,
-          message: `Email ${normalizedEmail} sudah pernah diaktivasi sebelumnya. Gunakan ikon surat (Kirim Link Reset Password) jika user lupa password.`,
+          message: `Email ${normalizedEmail} sudah pernah terdaftar di Firebase Auth dengan password lain. Masukkan password yang sama seperti saat aktivasi sebelumnya untuk menautkan akun ini secara langsung, atau klik tombol Kirim Link Reset Password (ikon surat).`,
         };
       }
       if (code === 'auth/operation-not-allowed') {
@@ -951,8 +992,19 @@ export default function App() {
     );
   }
 
+  const isProvisionedAccessActive = Boolean(
+    authUser &&
+      resolvedUserAccess &&
+      resolvedUserAccess.status === 'Aktif' &&
+      resolvedUserAccess.authUid &&
+      resolvedUserAccess.authUid === authUser.uid
+  );
+
+  const isEffectiveEmailVerified =
+    Boolean(authUser?.emailVerified) || isProvisionedAccessActive;
+
   const isAdminSessionActive =
-    enteredAdminSession && Boolean(authUser) && Boolean(authUser?.emailVerified) && !authError;
+    enteredAdminSession && Boolean(authUser) && isEffectiveEmailVerified && !authError;
 
   // 1. Public Portal Landing Page (full-bleed entry point)
   if (activeTab === 'public-portal') {
@@ -982,13 +1034,13 @@ export default function App() {
         <LoginView
           settings={settings}
           authUserEmail={authUser?.email}
-          authEmailVerified={Boolean(authUser?.emailVerified)}
+          authEmailVerified={isEffectiveEmailVerified}
           resolvedUserAccess={resolvedUserAccess}
           isSuperAdminAccount={isSuperAdminAccount}
           authError={authError}
           authNotice={authNotice}
           isSigningIn={isSigningIn}
-          isVerifyingAccess={Boolean(authUser) && Boolean(authUser?.emailVerified) && isLoading}
+          isVerifyingAccess={Boolean(authUser) && isLoading}
           selectedRole={currentUserRole}
           onSelectRole={setCurrentUserRole}
           onEmailSignIn={handleEmailSignIn}
@@ -1231,11 +1283,24 @@ export default function App() {
             }}
             users={users}
             onSaveUser={(u) => {
+              const normalizedEmail = u.email.trim().toLowerCase();
+              const previousUser = users.find((usr) => usr.id === u.id);
+              const emailUnchanged =
+                Boolean(previousUser) &&
+                previousUser!.email.trim().toLowerCase() === normalizedEmail;
+              const preservedAuthUid = emailUnchanged
+                ? u.authUid || previousUser?.authUid
+                : undefined;
+
               const cleanedUser: SystemUser = {
                 ...u,
-                email: u.email.trim().toLowerCase(),
+                email: normalizedEmail,
+                ...(preservedAuthUid ? { authUid: preservedAuthUid } : {}),
               };
-              const previousUser = users.find((usr) => usr.id === cleanedUser.id);
+              if (!preservedAuthUid) {
+                delete cleanedUser.authUid;
+              }
+
               setUsers((prev) =>
                 prev.some((usr) => usr.id === cleanedUser.id)
                   ? prev.map((usr) => (usr.id === cleanedUser.id ? cleanedUser : usr))

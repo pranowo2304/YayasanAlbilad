@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FoundationSettings, UserAccess, UserRole } from '../types';
-import { firebaseProjectId } from '../firebase';
+import { firebaseAuthDomain, firebaseProjectId } from '../firebase';
 import {
   ArrowLeft,
   LogIn,
@@ -233,12 +233,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
             ) : needsEmailVerification ? (
               /* State B: Email Verification Pending */
               <div className="space-y-3">
-                <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl px-3.5 py-3 text-xs text-amber-950 dark:text-amber-200 space-y-1">
+                <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl px-3.5 py-3 text-xs text-amber-950 dark:text-amber-200 space-y-1.5">
                   <p className="font-bold">Verifikasi Email Diperlukan</p>
                   <p className="leading-relaxed">
                     Tautan verifikasi dikirim ke{' '}
-                    <span className="font-mono font-semibold">{authUserEmail}</span>. Klik tautan di
-                    inbox/spam lalu tekan tombol di bawah.
+                    <span className="font-mono font-semibold">{authUserEmail}</span> dari{' '}
+                    <span className="font-mono">noreply@{firebaseAuthDomain}</span>. Periksa folder{' '}
+                    <span className="font-semibold">Kotak Masuk / Spam / Promosi</span> lalu tekan tombol di bawah.
+                  </p>
+                  <p className="leading-relaxed text-[11px] opacity-90">
+                    Jika email tidak masuk, minta Super Admin mengklik <span className="font-bold">Aktivasi</span> pada akun Anda di menu Master User & Role agar bisa langsung masuk tanpa menunggu email.
                   </p>
                 </div>
                 <div className="space-y-2">

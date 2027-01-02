@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserRole, UnitType, BankAccount, Branch } from '../types';
 import { UNITS_DATA } from '../data/seedData';
 import { firebaseProjectId } from '../firebase';
-import { Building, Shield, Save, Plus, Trash2, Edit3, Check, Award, Upload, GitBranch, CreditCard, Database, KeyRound, Mail, Eye, EyeOff, Lock } from 'lucide-react';
+import { Building, Shield, Save, Plus, Trash2, Edit3, Check, Award, Upload, GitBranch, CreditCard, Database, KeyRound, Mail, Eye, EyeOff, Lock, Copy } from 'lucide-react';
 import {
   TABLE_WRAPPER_CLASS,
   TABLE_THEAD_ROW_CLASS,
@@ -104,6 +104,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showActivationPassword, setShowActivationPassword] = useState(false);
   const [isActivatingUser, setIsActivatingUser] = useState(false);
   const [resettingUserId, setResettingUserId] = useState<string | null>(null);
+  const [lastActivatedCredentials, setLastActivatedCredentials] = useState<{
+    name: string;
+    email: string;
+    password: string;
+  } | null>(null);
+  const [copiedCredentials, setCopiedCredentials] = useState(false);
 
   // Bank Account Form State
   const [editingBankId, setEditingBankId] = useState<string | null>(null);
@@ -940,13 +946,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {userSyncFeedback && (
             <div
-              className={`rounded-xl px-4 py-3 text-xs font-semibold border space-y-1.5 ${
+              className={`rounded-xl px-4 py-3 text-xs font-semibold border space-y-2 ${
                 userSyncFeedback.ok
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
                   : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
               }`}
             >
               <p className="leading-relaxed">{userSyncFeedback.message}</p>
+              {userSyncFeedback.ok && lastActivatedCredentials && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-emerald-200/80 dark:border-emerald-800/70">
+                  <div className="font-mono text-[11px] text-emerald-900 dark:text-emerald-200">
+                    Email: <span className="font-bold">{lastActivatedCredentials.email}</span> · Password:{' '}
+                    <span className="font-bold">{lastActivatedCredentials.password}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const portalUrl =
+                        typeof window !== 'undefined' ? window.location.origin : '';
+                      const text = `Akun Login ${settings.name || 'Yayasan Masjid Al Bilad'}\nNama: ${lastActivatedCredentials.name}\nEmail: ${lastActivatedCredentials.email}\nPassword Awal: ${lastActivatedCredentials.password}${portalUrl ? `\nLink Portal: ${portalUrl}` : ''}`;
+                      try {
+                        await navigator.clipboard.writeText(text);
+                        setCopiedCredentials(true);
+                        setTimeout(() => setCopiedCredentials(false), 2500);
+                      } catch {
+                        // Clipboard API unavailable
+                      }
+                    }}
+                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    {copiedCredentials ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCredentials ? 'Info Login Disalin' : 'Salin Info Login'}</span>
+                  </button>
+                </div>
+              )}
               {!userSyncFeedback.ok && userSyncFeedback.message.includes('Sign-in method') && (
                 <a
                   href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/providers`}
@@ -966,6 +999,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onSubmit={async (e) => {
                 e.preventDefault();
                 setUserSyncFeedback(null);
+                setLastActivatedCredentials(null);
+                setCopiedCredentials(false);
                 if (activationPassword.length < 6) {
                   setUserSyncFeedback({ ok: false, message: 'Password awal minimal 6 karakter.' });
                   return;
@@ -975,13 +1010,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   return;
                 }
                 setIsActivatingUser(true);
-                const result = await onActivateUserAccount(activatingUser, activationPassword);
+                const submittedPassword = activationPassword;
+                const submittedUser = activatingUser;
+                const result = await onActivateUserAccount(submittedUser, submittedPassword);
                 setUserSyncFeedback(result);
                 setIsActivatingUser(false);
                 setActivationPassword('');
                 setActivationConfirmPassword('');
                 setShowActivationPassword(false);
                 if (result.ok) {
+                  setLastActivatedCredentials({
+                    name: submittedUser.name,
+                    email: submittedUser.email.trim().toLowerCase(),
+                    password: submittedPassword,
+                  });
                   setActivatingUser(null);
                 }
               }}
@@ -991,12 +1033,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div>
                   <h4 className="font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                     <KeyRound className="w-4 h-4 text-emerald-600" />
-                    <span>Aktivasi Akun Login Baru (Khusus Super Admin)</span>
+                    <span>Aktivasi Akun Login (Khusus Super Admin)</span>
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Membuat kredensial login Email & Password untuk{' '}
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                    Mengaktifkan kredensial Email & Password untuk{' '}
                     <span className="font-bold text-slate-800 dark:text-slate-200">{activatingUser.name}</span>{' '}
-                    (<span className="font-mono">{activatingUser.email}</span> — {activatingUser.role}) sekaligus mengirim email verifikasi.
+                    (<span className="font-mono">{activatingUser.email}</span> — {activatingUser.role}). Akun langsung aktif dan siap login tanpa harus menunggu email verifikasi. Jika akun ini sebelumnya sudah sempat diaktivasi namun email verifikasi tidak masuk, masukkan kembali password yang sama untuk menautkan akun secara langsung.
                   </p>
                 </div>
               </div>
@@ -1050,7 +1092,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Sesi Super Admin Anda tetap aktif. Setelah aktivasi, user dapat memverifikasi email dan langsung login.
+                  Sesi Super Admin Anda tetap aktif. Setelah aktivasi, berikan email & password awal ke user untuk langsung login.
                 </p>
                 <div className="flex items-center space-x-3">
                   <button
@@ -1071,7 +1113,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold text-sm shadow flex items-center space-x-2 cursor-pointer"
                   >
                     <KeyRound className="w-4 h-4" />
-                    <span>{isActivatingUser ? 'Mengaktifkan...' : 'Aktifkan Akun & Kirim Verifikasi'}</span>
+                    <span>{isActivatingUser ? 'Mengaktifkan...' : 'Aktifkan Akun Sekarang'}</span>
                   </button>
                 </div>
               </div>
@@ -1202,15 +1244,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           {usr.unit}
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          <span
-                            className={`inline-flex px-2.5 py-1 rounded-md text-xs font-bold border ${
-                              usr.status === 'Aktif'
-                                ? 'bg-white/85 dark:bg-emerald-900/60 text-black dark:text-emerald-300 border-black/25 dark:border-emerald-800'
-                                : 'bg-slate-300 dark:bg-slate-800 text-black dark:text-slate-400 border-slate-400 dark:border-slate-700'
-                            }`}
-                          >
-                            {usr.status}
-                          </span>
+                          <div className="inline-flex flex-col items-center gap-1">
+                            <span
+                              className={`inline-flex px-2.5 py-1 rounded-md text-xs font-bold border ${
+                                usr.status === 'Aktif'
+                                  ? 'bg-white/85 dark:bg-emerald-900/60 text-black dark:text-emerald-300 border-black/25 dark:border-emerald-800'
+                                  : 'bg-slate-300 dark:bg-slate-800 text-black dark:text-slate-400 border-slate-400 dark:border-slate-700'
+                              }`}
+                            >
+                              {usr.status}
+                            </span>
+                            {usr.authUid && (
+                              <span className="text-[10px] font-bold text-black/80 dark:text-emerald-400">
+                                ✓ Login Teraktivasi
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           {isSuperAdmin ? (
@@ -1221,6 +1270,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   onClick={() => {
                                     closeUserForm();
                                     setUserSyncFeedback(null);
+                                    setLastActivatedCredentials(null);
+                                    setCopiedCredentials(false);
                                     setActivatingUser(usr);
                                     setActivationPassword('');
                                     setActivationConfirmPassword('');
@@ -1240,6 +1291,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   onClick={async () => {
                                     setResettingUserId(usr.id);
                                     setUserSyncFeedback(null);
+                                    setLastActivatedCredentials(null);
+                                    setCopiedCredentials(false);
                                     const result = await onSendUserPasswordReset(usr.email);
                                     setUserSyncFeedback(result);
                                     setResettingUserId(null);

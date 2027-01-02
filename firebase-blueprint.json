@@ -137,13 +137,14 @@
         "email": { "type": "string", "maxLength": 150 },
         "role": { "type": "string", "enum": ["Super Admin", "Bendahara Masjid", "Bendahara TK", "Bendahara Pesantren"] },
         "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan", "all"] },
-        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] }
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "authUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
       },
       "required": ["id", "name", "email", "role", "unit", "status"]
     },
     "UserAccess": {
       "title": "UserAccess",
-      "description": "Email-keyed RBAC lookup document mirroring Master User & Role for verified login authorization.",
+      "description": "Email-keyed RBAC lookup document mirroring Master User & Role for verified or Super-Admin-provisioned login authorization.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -152,7 +153,8 @@
         "email": { "type": "string", "maxLength": 150 },
         "role": { "type": "string", "enum": ["Super Admin", "Bendahara Masjid", "Bendahara TK", "Bendahara Pesantren"] },
         "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan", "all"] },
-        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] }
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "authUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
       },
       "required": ["id", "userId", "name", "email", "role", "unit", "status"]
     },

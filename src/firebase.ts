@@ -3,6 +3,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   sendEmailVerification,
   signOut,
 } from 'firebase/auth';
@@ -12,23 +13,104 @@ import firebaseConfig from '../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+auth.languageCode = 'id';
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const firebaseProjectId = firebaseConfig.projectId;
+export const firebaseAuthDomain = firebaseConfig.authDomain;
 
-export async function provisionUserAuthAccount(email: string, initialPassword: string): Promise<void> {
+export interface ProvisionAccountResult {
+  uid: string;
+  mode: 'created' | 'linked_existing';
+  verificationEmailSent: boolean;
+  verificationEmailError?: string;
+  alreadyEmailVerified: boolean;
+}
+
+export async function provisionUserAuthAccount(
+  email: string,
+  initialPassword: string
+): Promise<ProvisionAccountResult> {
+  const normalizedEmail = email.trim().toLowerCase();
   const secondaryName = 'super-admin-user-provisioning';
   const secondaryApp =
     getApps().find((existingApp) => existingApp.name === secondaryName) ||
     initializeApp(firebaseConfig, secondaryName);
   const secondaryAuth = getAuth(secondaryApp);
+  secondaryAuth.languageCode = 'id';
+
   try {
-    const credential = await createUserWithEmailAndPassword(
-      secondaryAuth,
-      email.trim().toLowerCase(),
-      initialPassword
-    );
-    await sendEmailVerification(credential.user);
+    let mode: 'created' | 'linked_existing' = 'created';
+    let user;
+
+    try {
+      const credential = await createUserWithEmailAndPassword(
+        secondaryAuth,
+        normalizedEmail,
+        initialPassword
+      );
+      user = credential.user;
+    } catch (createErr) {
+      const createCode =
+        typeof createErr === 'object' && createErr !== null && 'code' in createErr
+          ? String((createErr as { code?: string }).code || '')
+          : '';
+      if (createCode === 'auth/email-already-in-use') {
+        try {
+          const existingCred = await signInWithEmailAndPassword(
+            secondaryAuth,
+            normalizedEmail,
+            initialPassword
+          );
+          user = existingCred.user;
+          mode = 'linked_existing';
+        } catch (signInErr) {
+          const signInCode =
+            typeof signInErr === 'object' && signInErr !== null && 'code' in signInErr
+              ? String((signInErr as { code?: string }).code || '')
+              : '';
+          if (
+            signInCode === 'auth/invalid-credential' ||
+            signInCode === 'auth/wrong-password'
+          ) {
+            const wrapped = new Error('auth/email-already-in-use-wrong-password') as Error & {
+              code?: string;
+            };
+            wrapped.code = 'auth/email-already-in-use-wrong-password';
+            throw wrapped;
+          }
+          throw signInErr;
+        }
+      } else {
+        throw createErr;
+      }
+    }
+
+    const alreadyEmailVerified = Boolean(user.emailVerified);
+    let verificationEmailSent = false;
+    let verificationEmailError: string | undefined;
+
+    if (!alreadyEmailVerified) {
+      try {
+        await sendEmailVerification(user);
+        verificationEmailSent = true;
+      } catch (verifyErr) {
+        const verifyCode =
+          typeof verifyErr === 'object' && verifyErr !== null && 'code' in verifyErr
+            ? String((verifyErr as { code?: string }).code || '')
+            : '';
+        verificationEmailError =
+          verifyCode || (verifyErr instanceof Error ? verifyErr.message : String(verifyErr));
+      }
+    }
+
+    return {
+      uid: user.uid,
+      mode,
+      verificationEmailSent,
+      verificationEmailError,
+      alreadyEmailVerified,
+    };
   } finally {
     await signOut(secondaryAuth).catch(() => undefined);
   }

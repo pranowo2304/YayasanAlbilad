@@ -32,6 +32,7 @@ export function buildUserAccessRecord(user: SystemUser): UserAccess {
     role: user.role,
     unit: user.unit,
     status: user.status,
+    ...(user.authUid ? { authUid: user.authUid } : {}),
   };
 }
 

@@ -105,6 +105,7 @@ export interface SystemUser {
   role: UserRole;
   unit: UnitType | 'all';
   status: 'Aktif' | 'Nonaktif';
+  authUid?: string;
 }
 
 export interface UserAccess {
@@ -115,6 +116,7 @@ export interface UserAccess {
   role: UserRole;
   unit: UnitType | 'all';
   status: 'Aktif' | 'Nonaktif';
+  authUid?: string;
 }
 
 export interface FoundationSettings {
