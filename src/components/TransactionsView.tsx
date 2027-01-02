@@ -307,24 +307,25 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Transactions Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-300 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="py-3.5 px-4">Tanggal & No</th>
-                <th className="py-3.5 px-4">Unit</th>
-                <th className="py-3.5 px-4">Akun COA (Pos & Kas)</th>
-                <th className="py-3.5 px-4">Kategori & Uraian</th>
-                <th className="py-3.5 px-4">Donatur / Penerima</th>
-                <th className="py-3.5 px-4 text-right">Nominal</th>
-                <th className="py-3.5 px-4 text-center">Aksi</th>
+              <tr className="bg-blue-900 dark:bg-slate-800/90 border-b-2 border-blue-950 dark:border-slate-700 divide-x divide-blue-800/70 dark:divide-slate-700/60 text-xs font-extrabold text-white dark:text-slate-200 uppercase tracking-wider">
+                <th className="py-4 px-4 whitespace-nowrap">Tanggal & No</th>
+                <th className="py-4 px-4 whitespace-nowrap">Unit</th>
+                <th className="py-4 px-4 whitespace-nowrap">Akun COA (Pos & Kas)</th>
+                <th className="py-4 px-4 whitespace-nowrap">Kategori & Uraian</th>
+                <th className="py-4 px-4 whitespace-nowrap">Donatur / Penerima</th>
+                <th className="py-4 px-4 text-right whitespace-nowrap">Nominal</th>
+                <th className="py-4 px-4 text-center whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-              {filteredTransactions.map((trx) => {
+            <tbody className="divide-y divide-slate-300 dark:divide-slate-800 text-sm text-black dark:text-slate-100">
+              {filteredTransactions.map((trx, index) => {
                 const unitInfo = UNITS_DATA.find((u) => u.id === trx.unit);
                 const isIn = trx.type === 'in';
+                const isBlueRow = index % 2 === 0;
                 const catAcc = resolvedCoaEngine.getCategoryAccount(
                   trx.unit,
                   trx.type,
@@ -349,18 +350,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 return (
                   <tr
                     key={trx.id}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition group align-top"
+                    className={`${
+                      isBlueRow
+                        ? 'bg-blue-200/80 hover:bg-blue-200 dark:bg-slate-900 dark:hover:bg-slate-800/60'
+                        : 'bg-gray-200/90 hover:bg-gray-300/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/70'
+                    } text-black dark:text-slate-100 divide-x divide-slate-300/80 dark:divide-slate-800/80 transition group align-top`}
                   >
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="font-semibold text-slate-800 dark:text-slate-100">{trx.date}</div>
-                      <div className="text-xs font-mono text-slate-400">{trx.receiptNumber || trx.id}</div>
+                      <div className="font-bold text-black dark:text-slate-100 tabular-nums">{trx.date}</div>
+                      <div className="text-xs font-mono font-medium text-black/80 dark:text-slate-400">
+                        {trx.receiptNumber || trx.id}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
-                          unitInfo?.badgeColor || 'bg-slate-100 text-slate-800'
-                        }`}
-                      >
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700">
                         {unitInfo?.shortName || trx.unit}
                       </span>
                     </td>
@@ -370,7 +373,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <select
                             value={catAcc.code}
                             onChange={(e) => handleInlineCoaChange(trx, e.target.value)}
-                            className="w-full bg-white dark:bg-slate-900 border border-emerald-400 dark:border-emerald-700 rounded-lg px-2 py-1 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
+                            className="w-full bg-white dark:bg-slate-900 border border-emerald-500 dark:border-emerald-700 rounded-lg px-2 py-1 text-xs font-medium text-black dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
                             title="Pilih Akun COA Pos Transaksi"
                           >
                             <optgroup label={`${isIn ? '4 - Pendapatan' : '5 - Beban'} (${unitInfo?.shortName || trx.unit})`}>
@@ -403,7 +406,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             <select
                               value={cashAcc.code}
                               onChange={(e) => handleInlineCashCoaChange(trx, e.target.value)}
-                              className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-700 dark:text-slate-200 cursor-pointer"
+                              className="flex-1 bg-white dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-black dark:text-slate-200 cursor-pointer"
                               title="Pilih Akun COA Kas / Bank"
                             >
                               {cashCoaOptions.map((acc) => (
@@ -425,20 +428,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingCoaRowId(trx.id)}
-                          className="text-left group/coa cursor-pointer space-y-1 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 p-1.5 -m-1.5 rounded-xl transition"
+                          className="text-left group/coa cursor-pointer space-y-1 hover:bg-white/60 dark:hover:bg-emerald-950/30 p-1.5 -m-1.5 rounded-xl transition"
                           title="Klik untuk mengubah COA transaksi ini"
                         >
                           <div className="flex items-center space-x-1.5">
-                            <span className="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">
+                            <span className="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-white/85 dark:bg-emerald-900/50 text-black dark:text-emerald-300 border border-black/20 dark:border-emerald-800">
                               {catAcc.code}
                             </span>
-                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate max-w-[160px]">
+                            <span className="text-xs font-semibold text-black dark:text-slate-200 truncate max-w-[160px]">
                               {catAcc.name}
                             </span>
                           </div>
-                          <div className="text-[11px] font-mono text-slate-400 flex items-center space-x-1">
+                          <div className="text-[11px] font-mono font-medium text-black/80 dark:text-slate-400 flex items-center space-x-1">
                             <span>Kas: {cashAcc.code}</span>
-                            <span className="opacity-0 group-hover/coa:opacity-100 text-emerald-600 dark:text-emerald-400 font-sans font-semibold transition">
+                            <span className="opacity-0 group-hover/coa:opacity-100 text-blue-900 dark:text-emerald-400 font-sans font-bold transition">
                               • Ubah COA
                             </span>
                           </div>
@@ -446,37 +449,42 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       )}
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-800 dark:text-slate-100">{trx.category}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
+                      <div className="font-bold text-black dark:text-slate-100">{trx.category}</div>
+                      <div className="text-xs font-medium text-black/90 dark:text-slate-400 truncate max-w-xs">
                         {trx.description}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">Metode: {trx.paymentMethod}</div>
+                      <div className="text-[11px] font-medium text-black/75 dark:text-slate-400 mt-0.5">
+                        Metode: {trx.paymentMethod}
+                      </div>
                     </td>
-                    <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 text-xs font-medium">
+                    <td className="py-3.5 px-4 text-black dark:text-slate-300 text-xs font-semibold">
                       {trx.donorOrRecipient}
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center font-mono font-bold text-base ${
-                          isIn ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                      <div
+                        className={`inline-flex items-center font-mono font-bold text-base tabular-nums text-black ${
+                          isIn ? 'dark:text-emerald-400' : 'dark:text-rose-400'
                         }`}
                       >
                         {isIn ? '+' : '-'}
                         {formatRupiah(trx.amount)}
-                      </span>
+                      </div>
+                      <div className="text-[11px] font-semibold text-black/75 dark:text-slate-400">
+                        {isIn ? 'Pemasukan' : 'Pengeluaran'}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center space-x-1">
                         <button
                           onClick={() => onSelectTransaction(trx)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-emerald-900 hover:bg-white/75 dark:hover:text-emerald-400 dark:hover:bg-emerald-950/50 transition cursor-pointer"
                           title="Cetak Kwitansi"
                         >
                           <Printer className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => onEditTransaction(trx)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-amber-800 hover:bg-white/75 dark:hover:text-amber-400 dark:hover:bg-amber-950/50 transition cursor-pointer"
                           title="Edit Transaksi"
                         >
                           <Edit3 className="w-4 h-4" />
@@ -487,7 +495,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                               onDeleteTransaction(trx.id);
                             }
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-rose-700 hover:bg-white/75 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 transition cursor-pointer"
                           title="Hapus Transaksi"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -498,10 +506,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 );
               })}
               {filteredTransactions.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <p className="text-base font-medium">Tidak ada transaksi yang ditemukan.</p>
-                    <p className="text-xs mt-1">Coba ubah rentang tanggal atau filter pencarian.</p>
+                <tr className="bg-blue-100/60 dark:bg-slate-900">
+                  <td colSpan={7} className="py-12 text-center text-black dark:text-slate-400">
+                    <p className="text-base font-semibold">Tidak ada transaksi yang ditemukan.</p>
+                    <p className="text-xs mt-1 text-black/80 dark:text-slate-400">
+                      Coba ubah rentang tanggal atau filter pencarian.
+                    </p>
                   </td>
                 </tr>
               )}

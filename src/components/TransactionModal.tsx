@@ -25,8 +25,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [donorOrRecipient, setDonorOrRecipient] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas'>('Transfer Bank');
   const [receiptNumber, setReceiptNumber] = useState<string>('');
+  const [formError, setFormError] = useState<string>('');
 
   useEffect(() => {
+    setFormError('');
     if (initialData) {
       setUnit(initialData.unit);
       setType(initialData.type);
@@ -67,12 +69,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amount || Number(amount) <= 0) {
-      alert('Mohon masukkan nominal yang valid.');
+    setFormError('');
+    const parsedAmount = Number(amount);
+    if (amount.trim() === '' || !Number.isFinite(parsedAmount) || parsedAmount < 0) {
+      setFormError('Mohon masukkan nominal transaksi berupa angka yang valid.');
       return;
     }
     if (!category) {
-      alert('Pilih kategori transaksi.');
+      setFormError('Pilih kategori transaksi.');
       return;
     }
 
@@ -81,7 +85,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       unit,
       type,
       date,
-      amount: Number(amount),
+      amount: parsedAmount,
       category,
       description,
       donorOrRecipient: donorOrRecipient || (type === 'in' ? 'Hamba Allah' : 'Pihak Ketiga'),
@@ -119,6 +123,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5 max-h-[80vh] overflow-y-auto">
+          {formError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium">
+              {formError}
+            </div>
+          )}
           {/* Type Selector (In / Out) */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">Jenis Transaksi</label>
@@ -185,8 +194,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <input
                   type="number"
                   required
-                  min="100"
-                  step="500"
+                  min="0"
+                  step="any"
+                  inputMode="decimal"
                   placeholder="Contoh: 1500000"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}

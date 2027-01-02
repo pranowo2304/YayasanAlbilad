@@ -161,8 +161,9 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!amount || Number(amount) <= 0) {
-      setFormError('Mohon masukkan nominal transaksi yang valid (lebih dari Rp 0).');
+    const parsedAmount = Number(amount);
+    if (amount.trim() === '' || !Number.isFinite(parsedAmount) || parsedAmount < 0) {
+      setFormError('Mohon masukkan nominal transaksi berupa angka yang valid.');
       return;
     }
     if (!category) {
@@ -179,7 +180,7 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
       unit,
       type,
       date,
-      amount: Number(amount),
+      amount: parsedAmount,
       category,
       description,
       donorOrRecipient: donorOrRecipient || (type === 'in' ? 'Hamba Allah' : 'Pihak Ketiga'),
@@ -307,8 +308,9 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
                 <input
                   type="number"
                   required
-                  min="100"
-                  step="500"
+                  min="0"
+                  step="any"
+                  inputMode="decimal"
                   placeholder="Contoh: 1500000"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
