@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
+  ClosedPeriod,
   CoaAccount,
   FoundationSettings,
   InterUnitLoan,
@@ -37,6 +38,7 @@ import {
   AlertTriangle,
   RefreshCw,
   Banknote,
+  Lock,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -59,6 +61,7 @@ interface InterUnitLoansViewProps {
   selectedUnitFilter: UnitType | 'all';
   settings: FoundationSettings;
   currentUserEmail?: string | null;
+  closedPeriods?: ClosedPeriod[];
   onSaveLoan: (loan: InterUnitLoan) => void;
   onDeleteLoan: (id: string) => void;
   onNavigateToLedger?: (accountCode?: string) => void;
@@ -95,6 +98,7 @@ export const InterUnitLoansView: React.FC<InterUnitLoansViewProps> = ({
   selectedUnitFilter,
   settings,
   currentUserEmail,
+  closedPeriods = [],
   onSaveLoan,
   onDeleteLoan,
   onNavigateToLedger,
@@ -104,6 +108,14 @@ export const InterUnitLoansView: React.FC<InterUnitLoansViewProps> = ({
   const [roleFilter, setRoleFilter] = useState<'all' | 'lender' | 'borrower'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | InterUnitLoanStatus | 'overdue'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const closedPeriodSet = useMemo(
+    () => new Set(closedPeriods.map((cp) => cp.period)),
+    [closedPeriods]
+  );
+
+  const isDateLocked = (dateStr?: string) =>
+    Boolean(dateStr && dateStr.length >= 7 && closedPeriodSet.has(dateStr.slice(0, 7)));
 
   // Create / Edit Loan Form State
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -401,6 +413,12 @@ export const InterUnitLoansView: React.FC<InterUnitLoansViewProps> = ({
       setFormError('Tanggal pencairan wajib diisi.');
       return;
     }
+    if (isDateLocked(formDate) || (editingLoan && isDateLocked(editingLoan.date))) {
+      setFormError(
+        `Periode ${formDate.slice(0, 7)} sudah Tutup Buku (Terkunci). Hubungi Super Admin di menu Adjustment jika perlu membuka kunci periode.`
+      );
+      return;
+    }
     if (formLenderUnit === formBorrowerUnit) {
       setFormError('Lembaga pemberi pinjaman dan lembaga peminjam tidak boleh sama.');
       return;
@@ -493,6 +511,12 @@ export const InterUnitLoansView: React.FC<InterUnitLoansViewProps> = ({
 
     if (!repDate) {
       setRepError('Tanggal pengembalian wajib diisi.');
+      return;
+    }
+    if (isDateLocked(repDate)) {
+      setRepError(
+        `Periode ${repDate.slice(0, 7)} sudah Tutup Buku (Terkunci). Pilih tanggal di periode terbuka.`
+      );
       return;
     }
     if (!Number.isFinite(payNum) || payNum <= 0) {
@@ -1487,17 +1511,38 @@ export const InterUnitLoansView: React.FC<InterUnitLoansViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => openEditForm(loan)}
-                          className="p-1.5 rounded-lg bg-white/90 hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 text-black dark:text-amber-300 border border-black/25 dark:border-slate-600 cursor-pointer"
-                          title="Edit Pinjaman"
+                          disabled={isDateLocked(loan.date)}
+                          onClick={() => !isDateLocked(loan.date) && openEditForm(loan)}
+                          className="p-1.5 rounded-lg bg-white/90 hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 text-black dark:text-amber-300 border border-black/25 dark:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          title={
+                            isDateLocked(loan.date)
+                              ? `Periode ${loan.date.slice(0, 7)} sudah Tutup Buku`
+                              : 'Edit Pinjaman'
+                          }
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteLoanClick(loan)}
-                          className="p-1.5 rounded-lg bg-white/90 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-black/25 dark:border-slate-600 cursor-pointer"
-                          title="Hapus Pinjaman"
+                          disabled={
+                            isDateLocked(loan.date) ||
+                            (loan.repayments || []).some((r) => isDateLocked(r.date))
+                          }
+                          onClick={() => {
+                            if (
+                              isDateLocked(loan.date) ||
+                              (loan.repayments || []).some((r) => isDateLocked(r.date))
+                            )
+                              return;
+                            handleDeleteLoanClick(loan);
+                          }}
+                          className="p-1.5 rounded-lg bg-white/90 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-black/25 dark:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          title={
+                            isDateLocked(loan.date) ||
+                            (loan.repayments || []).some((r) => isDateLocked(r.date))
+                              ? 'Pinjaman atau cicilannya berada pada periode Tutup Buku'
+                              : 'Hapus Pinjaman'
+                          }
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1881,14 +1926,23 @@ export const InterUnitLoansView: React.FC<InterUnitLoansViewProps> = ({
                             {formatRupiah(rep.amount)}
                           </td>
                           <td className="py-2.5 px-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteRepayment(detailLoan, rep.id)}
-                              className="p-1 rounded-lg text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer"
-                              title="Batalkan / Hapus Pengembalian Ini"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {isDateLocked(rep.date) ? (
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300"
+                                title={`Periode ${rep.date.slice(0, 7)} sudah Tutup Buku`}
+                              >
+                                <Lock className="w-3 h-3" />
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteRepayment(detailLoan, rep.id)}
+                                className="p-1 rounded-lg text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer"
+                                title="Batalkan / Hapus Pengembalian Ini"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}

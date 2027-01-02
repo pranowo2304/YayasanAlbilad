@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Transaction, UnitType, CoaAccount } from '../types';
+import { ClosedPeriod, Transaction, UnitType, CoaAccount } from '../types';
 import { UNITS_DATA } from '../data/seedData';
 import { resolveChartOfAccounts } from '../data/coaData';
 import {
@@ -15,6 +15,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Lock,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { ImportBankStatementModal } from './ImportBankStatementModal';
@@ -29,6 +30,7 @@ import {
 interface TransactionsViewProps {
   transactions: Transaction[];
   coaAccounts: CoaAccount[];
+  closedPeriods?: ClosedPeriod[];
   selectedUnitFilter: UnitType | 'all';
   onOpenAddModal: () => void;
   onEditTransaction: (trx: Transaction) => void;
@@ -41,6 +43,7 @@ interface TransactionsViewProps {
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
   transactions,
   coaAccounts,
+  closedPeriods = [],
   selectedUnitFilter,
   onOpenAddModal,
   onEditTransaction,
@@ -67,6 +70,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, typeFilter, unitFilter, sortBy, startDate, endDate, pageSize]);
+
+  const closedPeriodSet = useMemo(
+    () => new Set(closedPeriods.map((cp) => cp.period)),
+    [closedPeriods]
+  );
+
+  const isDateLocked = (dateStr: string) =>
+    Boolean(dateStr && dateStr.length >= 7 && closedPeriodSet.has(dateStr.slice(0, 7)));
 
   const activeCoaAccounts = useMemo(
     () => coaAccounts.filter((a) => a.status === 'Aktif').sort((a, b) => a.code.localeCompare(b.code)),
@@ -244,6 +255,23 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
       </div>
 
+      {/* Active Closed Periods Notice */}
+      {closedPeriods.length > 0 && (
+        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/80 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
+          <Lock className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+          <span className="font-bold">Periode Tutup Buku Aktif:</span>
+          <span className="font-mono font-semibold">
+            {closedPeriods
+              .map((cp) => cp.period)
+              .sort((a, b) => b.localeCompare(a))
+              .join(', ')}
+          </span>
+          <span className="text-amber-800/80 dark:text-amber-300/80">
+            — Transaksi pada bulan tersebut bersifat baca-saja (hubungi Super Admin untuk membuka kunci di menu Adjustment).
+          </span>
+        </div>
+      )}
+
       {/* Filter & Search Bar */}
       <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -417,7 +445,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   trx.paymentMethod,
                   trx.cashCoaCode
                 );
-                const isRowEditingCoa = editingCoaRowId === trx.id;
+                const isRowLocked = isDateLocked(trx.date);
+                const isRowEditingCoa = !isRowLocked && editingCoaRowId === trx.id;
                 const primaryGroup = trx.type === 'in' ? 'pendapatan' : 'beban';
                 const unitPrimary = nonCashCoaOptions.filter(
                   (a) => a.unit === trx.unit && a.group === primaryGroup
@@ -433,7 +462,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     className={getAlternatingRowClass(index, 'group align-top')}
                   >
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="font-bold text-black dark:text-slate-100 tabular-nums">{trx.date}</div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-black dark:text-slate-100 tabular-nums">{trx.date}</span>
+                        {isRowLocked && (
+                          <span
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-900/60 text-amber-950 dark:text-amber-200 text-[10px] font-bold"
+                            title={`Periode ${trx.date.slice(0, 7)} sudah Tutup Buku`}
+                          >
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>Kunci</span>
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs font-mono font-medium text-black/80 dark:text-slate-400">
                         {trx.receiptNumber || trx.id}
                       </div>
@@ -503,9 +543,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setEditingCoaRowId(trx.id)}
-                          className="text-left group/coa cursor-pointer space-y-1 hover:bg-white/60 dark:hover:bg-emerald-950/30 p-1.5 -m-1.5 rounded-xl transition"
-                          title="Klik untuk mengubah COA transaksi ini"
+                          disabled={isRowLocked}
+                          onClick={() => !isRowLocked && setEditingCoaRowId(trx.id)}
+                          className={`text-left group/coa space-y-1 p-1.5 -m-1.5 rounded-xl transition ${
+                            isRowLocked
+                              ? 'cursor-not-allowed opacity-85'
+                              : 'cursor-pointer hover:bg-white/60 dark:hover:bg-emerald-950/30'
+                          }`}
+                          title={
+                            isRowLocked
+                              ? `Periode ${trx.date.slice(0, 7)} sudah Tutup Buku`
+                              : 'Klik untuk mengubah COA transaksi ini'
+                          }
                         >
                           <div className="flex items-center space-x-1.5">
                             <span className="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-white/85 dark:bg-emerald-900/50 text-black dark:text-emerald-300 border border-black/20 dark:border-emerald-800">
@@ -517,9 +566,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           </div>
                           <div className="text-[11px] font-mono font-medium text-black/80 dark:text-slate-400 flex items-center space-x-1">
                             <span>Kas: {cashAcc.code}</span>
-                            <span className="opacity-0 group-hover/coa:opacity-100 text-blue-900 dark:text-emerald-400 font-sans font-bold transition">
-                              • Ubah COA
-                            </span>
+                            {!isRowLocked && (
+                              <span className="opacity-0 group-hover/coa:opacity-100 text-blue-900 dark:text-emerald-400 font-sans font-bold transition">
+                                • Ubah COA
+                              </span>
+                            )}
                           </div>
                         </button>
                       )}
@@ -559,20 +610,31 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <Printer className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => onEditTransaction(trx)}
-                          className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-amber-800 hover:bg-white/75 dark:hover:text-amber-400 dark:hover:bg-amber-950/50 transition cursor-pointer"
-                          title="Edit Transaksi"
+                          onClick={() => !isRowLocked && onEditTransaction(trx)}
+                          disabled={isRowLocked}
+                          className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-amber-800 hover:bg-white/75 dark:hover:text-amber-400 dark:hover:bg-amber-950/50 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                          title={
+                            isRowLocked
+                              ? `Periode ${trx.date.slice(0, 7)} sudah Tutup Buku`
+                              : 'Edit Transaksi'
+                          }
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => {
+                            if (isRowLocked) return;
                             if (confirm(`Hapus transaksi ${trx.category} (${formatRupiah(trx.amount)})?`)) {
                               onDeleteTransaction(trx.id);
                             }
                           }}
-                          className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-rose-700 hover:bg-white/75 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 transition cursor-pointer"
-                          title="Hapus Transaksi"
+                          disabled={isRowLocked}
+                          className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-rose-700 hover:bg-white/75 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                          title={
+                            isRowLocked
+                              ? `Periode ${trx.date.slice(0, 7)} sudah Tutup Buku`
+                              : 'Hapus Transaksi'
+                          }
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

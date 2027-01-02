@@ -300,6 +300,19 @@
         "createdBy": { "type": "string", "maxLength": 150 }
       },
       "required": ["id", "loanNumber", "date", "lenderUnit", "borrowerUnit", "lenderCashCoaCode", "borrowerCashCoaCode", "paymentMethod", "principalAmount", "repaidAmount", "status", "purpose", "repayments"]
+    },
+    "ClosedPeriod": {
+      "title": "ClosedPeriod",
+      "description": "Monthly accounting closing lock (Tutup Buku Bulanan) preventing edits or deletions in finalized periods.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "maxLength": 16, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "closedAt": { "type": "string", "maxLength": 32 },
+        "closedBy": { "type": "string", "maxLength": 150 },
+        "notes": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "period", "closedAt", "closedBy"]
     }
   },
   "firestore": {
@@ -374,6 +387,10 @@
     "interUnitLoans/{loanId}": {
       "schema": { "$ref": "#/entities/InterUnitLoan" },
       "description": "Inter-unit cash/bank loans and repayment history between foundation units, automatically eliminated in ISAK 35 consolidation."
+    },
+    "closedPeriods/{periodId}": {
+      "schema": { "$ref": "#/entities/ClosedPeriod" },
+      "description": "Locked accounting periods (Tutup Buku Bulanan) managed exclusively by Super Admin and read by authorized staff."
     }
   }
 }

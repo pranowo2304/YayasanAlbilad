@@ -28,6 +28,7 @@ import {
   ChevronRight,
   SlidersHorizontal,
   ArrowLeftRight,
+  Lock,
 } from 'lucide-react';
 import { UnitInfo, UnitType, AppNotification, UserRole } from '../types';
 import { UNITS_DATA } from '../data/seedData';
@@ -49,6 +50,7 @@ interface NavbarProps {
   logoUrl?: string;
   foundationName?: string;
   authUserEmail?: string | null;
+  isSuperAdmin?: boolean;
   onSignIn?: () => void;
   onSignOut?: () => void;
   units?: UnitInfo[];
@@ -125,6 +127,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   logoUrl,
   foundationName,
   authUserEmail,
+  isSuperAdmin = false,
   onSignIn,
   onSignOut,
   units = UNITS_DATA,
@@ -383,19 +386,33 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden xl:inline text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
                 Unit:
               </span>
-              <select
-                value={selectedUnitFilter}
-                onChange={(e) => setSelectedUnitFilter(e.target.value as UnitType | 'all')}
-                className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer max-w-[145px] sm:max-w-[200px]"
-                title="Filter Unit Lembaga"
-              >
-                <option value="all">Semua Unit</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.shortName}
-                  </option>
-                ))}
-              </select>
+              {!isSuperAdmin && currentUserRole !== 'Super Admin' ? (
+                <div
+                  className="inline-flex items-center space-x-1.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold max-w-[160px] sm:max-w-[200px]"
+                  title="Unit terkunci sesuai hak akses Bendahara Unit"
+                >
+                  <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <span className="truncate">
+                    {selectedUnitFilter === 'all'
+                      ? 'Semua Unit'
+                      : units.find((u) => u.id === selectedUnitFilter)?.shortName || selectedUnitFilter}
+                  </span>
+                </div>
+              ) : (
+                <select
+                  value={selectedUnitFilter}
+                  onChange={(e) => setSelectedUnitFilter(e.target.value as UnitType | 'all')}
+                  className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer max-w-[145px] sm:max-w-[200px]"
+                  title="Filter Unit Lembaga"
+                >
+                  <option value="all">Semua Unit</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.shortName}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {/* PWA Install */}
@@ -403,28 +420,46 @@ export const Navbar: React.FC<NavbarProps> = ({
               <PWAInstallButton />
             </div>
 
-            {/* Role Switcher */}
-            <div className="hidden xl:flex items-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-2.5 py-1.5">
-              <ShieldAlert className="w-3.5 h-3.5 text-emerald-700 dark:text-amber-400 shrink-0" />
-              <select
-                value={currentUserRole}
-                onChange={(e) => setCurrentUserRole(e.target.value as UserRole)}
-                className="bg-transparent text-xs font-bold text-emerald-950 dark:text-emerald-100 focus:outline-none cursor-pointer"
-                title="Hak Akses Pengguna"
-              >
-                <option value="Super Admin" className="text-slate-900">
-                  Super Admin
-                </option>
-                <option value="Bendahara Masjid" className="text-slate-900">
-                  Bendahara Masjid
-                </option>
-                <option value="Bendahara TK" className="text-slate-900">
-                  Bendahara TK
-                </option>
-                <option value="Bendahara Pesantren" className="text-slate-900">
-                  Bendahara Pesantren
-                </option>
-              </select>
+            {/* Role Switcher (Super Admin Only; Read-only Locked Badge for Unit Treasurers) */}
+            <div
+              className="hidden xl:flex items-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-2.5 py-1.5"
+              title={
+                isSuperAdmin
+                  ? 'Mode simulasi hak akses (Super Admin)'
+                  : 'Hak akses terkunci sesuai akun Master User & Role'
+              }
+            >
+              {isSuperAdmin ? (
+                <>
+                  <ShieldAlert className="w-3.5 h-3.5 text-emerald-700 dark:text-amber-400 shrink-0" />
+                  <select
+                    value={currentUserRole}
+                    onChange={(e) => setCurrentUserRole(e.target.value as UserRole)}
+                    className="bg-transparent text-xs font-bold text-emerald-950 dark:text-emerald-100 focus:outline-none cursor-pointer"
+                    title="Hak Akses Pengguna"
+                  >
+                    <option value="Super Admin" className="text-slate-900">
+                      Super Admin
+                    </option>
+                    <option value="Bendahara Masjid" className="text-slate-900">
+                      Bendahara Masjid
+                    </option>
+                    <option value="Bendahara TK" className="text-slate-900">
+                      Bendahara TK
+                    </option>
+                    <option value="Bendahara Pesantren" className="text-slate-900">
+                      Bendahara Pesantren
+                    </option>
+                  </select>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-amber-400 shrink-0" />
+                  <span className="text-xs font-bold text-emerald-950 dark:text-emerald-100 whitespace-nowrap">
+                    {currentUserRole}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Dark Mode Toggle */}

@@ -399,6 +399,16 @@ service cloud.firestore {
         isValidOptionalString(data, 'createdBy', 150);
     }
 
+    function isValidClosedPeriod(data, docId) {
+      return data.keys().hasAll(['id', 'period', 'closedAt', 'closedBy']) &&
+        data.keys().hasOnly(['id', 'period', 'closedAt', 'closedBy', 'notes']) &&
+        data.id == docId &&
+        data.period is string && data.period.size() == 7 && data.period.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.closedAt is string && data.closedAt.size() >= 1 && data.closedAt.size() <= 32 &&
+        data.closedBy is string && data.closedBy.size() >= 1 && data.closedBy.size() <= 150 &&
+        isValidOptionalString(data, 'notes', 300);
+    }
+
     // --- Collection Rules ---
 
     // Startup connection check sentinel (read-only non-PII doc for signed-in clients)
@@ -631,6 +641,16 @@ service cloud.firestore {
           'reference', 'notes', 'repayments', 'createdBy'
         ]);
       allow delete: if isValidId(loanId) && isAdmin();
+    }
+
+    match /closedPeriods/{periodId} {
+      allow get: if isValidId(periodId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(periodId) && isValidClosedPeriod(incoming(), periodId) && isSuperAdminUser();
+      allow update: if isValidId(periodId) && isValidClosedPeriod(incoming(), periodId) && isSuperAdminUser() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['period', 'closedAt', 'closedBy', 'notes']);
+      allow delete: if isValidId(periodId) && isSuperAdminUser();
     }
   }
 }

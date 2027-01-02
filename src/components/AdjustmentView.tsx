@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import {
   AdjustmentCategory,
   AdjustmentLine,
+  ClosedPeriod,
   CoaAccount,
   FixedAsset,
   FoundationSettings,
@@ -32,6 +33,8 @@ import {
   Clock,
   Sparkles,
   BookOpen,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -53,6 +56,10 @@ interface AdjustmentViewProps {
   selectedUnitFilter: UnitType | 'all';
   settings: FoundationSettings;
   currentUserEmail?: string | null;
+  closedPeriods?: ClosedPeriod[];
+  isSuperAdmin?: boolean;
+  onLockPeriod?: (period: string, notes?: string) => void;
+  onUnlockPeriod?: (period: string) => void;
   onSaveAdjustment: (adj: JournalAdjustment) => void;
   onDeleteAdjustment: (id: string) => void;
   onNavigateToLedger?: (accountCode?: string) => void;
@@ -103,6 +110,10 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
   selectedUnitFilter,
   settings,
   currentUserEmail,
+  closedPeriods = [],
+  isSuperAdmin = false,
+  onLockPeriod,
+  onUnlockPeriod,
   onSaveAdjustment,
   onDeleteAdjustment,
   onNavigateToLedger,
@@ -112,6 +123,17 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | 'Posted' | 'Draft'>('all');
   const [periodFilter, setPeriodFilter] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [lockPeriodInput, setLockPeriodInput] = useState<string>(getCurrentPeriod());
+  const [lockNotesInput, setLockNotesInput] = useState<string>('');
+  const [lockFeedback, setLockFeedback] = useState<string>('');
+
+  const closedPeriodSet = useMemo(
+    () => new Set(closedPeriods.map((cp) => cp.period)),
+    [closedPeriods]
+  );
+
+  const isPeriodLocked = (periodOrDate: string) =>
+    Boolean(periodOrDate && periodOrDate.length >= 7 && closedPeriodSet.has(periodOrDate.slice(0, 7)));
 
   // Editor state
   const [isEditorOpen, setIsEditorOpen] = useState<boolean>(false);
@@ -526,6 +548,13 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
 
   const handleSave = (targetStatus: 'Posted' | 'Draft') => {
     setFormError('');
+    const targetPeriodCheck = formPeriod || formDate.slice(0, 7);
+    if (isPeriodLocked(targetPeriodCheck) || isPeriodLocked(formDate)) {
+      setFormError(
+        `Periode ${targetPeriodCheck} sudah Tutup Buku (Terkunci). Buka kunci periode terlebih dahulu melalui panel Tutup Buku Bulanan (Super Admin).`
+      );
+      return;
+    }
     if (!formJournalNumber.trim()) {
       setFormError('Nomor jurnal wajib diisi.');
       return;
@@ -827,6 +856,132 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
             Beban penyusutan aset tetap
           </div>
         </div>
+      </div>
+
+      {/* Tutup Buku Bulanan (Period Lock) Management Panel */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white font-serif flex items-center gap-2">
+              <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>Tutup Buku Bulanan (Period Lock)</span>
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Mengunci bulan yang sudah diaudit agar transaksi kas, jurnal penyesuaian, dan pinjaman antar-unit di bulan tersebut tidak dapat diubah atau dihapus.
+            </p>
+          </div>
+          <span className="text-xs font-mono font-bold px-3 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 self-start lg:self-auto">
+            {closedPeriods.length} Periode Terkunci
+          </span>
+        </div>
+
+        {isSuperAdmin && onLockPeriod && (
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="sm:col-span-3">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+                Pilih Bulan Tutup Buku
+              </label>
+              <input
+                type="month"
+                value={lockPeriodInput}
+                onChange={(e) => {
+                  setLockPeriodInput(e.target.value);
+                  setLockFeedback('');
+                }}
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white"
+              />
+            </div>
+            <div className="sm:col-span-6">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+                Catatan Tutup Buku (Opsional)
+              </label>
+              <input
+                type="text"
+                maxLength={250}
+                placeholder="Mis: Rekonsiliasi bank & opname kas sudah disetujui Ketua Yayasan"
+                value={lockNotesInput}
+                onChange={(e) => setLockNotesInput(e.target.value)}
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!/^\d{4}-\d{2}$/.test(lockPeriodInput)) {
+                    setLockFeedback('Pilih bulan valid (YYYY-MM) terlebih dahulu.');
+                    return;
+                  }
+                  if (closedPeriodSet.has(lockPeriodInput)) {
+                    setLockFeedback(`Periode ${lockPeriodInput} sudah berstatus terkunci.`);
+                    return;
+                  }
+                  onLockPeriod(lockPeriodInput, lockNotesInput.trim() || undefined);
+                  setLockNotesInput('');
+                  setLockFeedback(`Periode ${lockPeriodInput} berhasil dikunci (Tutup Buku).`);
+                }}
+                className="w-full bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-4 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Kunci Periode</span>
+              </button>
+            </div>
+            {lockFeedback && (
+              <div className="sm:col-span-12 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                {lockFeedback}
+              </div>
+            )}
+          </div>
+        )}
+
+        {closedPeriods.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {[...closedPeriods]
+              .sort((a, b) => b.period.localeCompare(a.period))
+              .map((cp) => (
+                <div
+                  key={cp.id}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-xs"
+                  title={cp.notes ? `${cp.notes} (oleh ${cp.closedBy})` : `Ditutup oleh ${cp.closedBy}`}
+                >
+                  <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+                  <div>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                      {cp.period}
+                    </span>
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400 ml-1.5">
+                      • {cp.closedAt}
+                    </span>
+                  </div>
+                  {isSuperAdmin && onUnlockPeriod && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Buka kembali kunci Tutup Buku periode ${cp.period}? Data bulan tersebut akan bisa diedit lagi.`
+                          )
+                        ) {
+                          onUnlockPeriod(cp.period);
+                        }
+                      }}
+                      className="ml-1 p-1 rounded-md bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                      title={`Buka kunci periode ${cp.period}`}
+                    >
+                      <Unlock className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Belum ada periode bulan yang dikunci.{' '}
+            {isSuperAdmin
+              ? 'Pilih bulan di atas lalu klik Kunci Periode setelah selesai opname dan penyusutan.'
+              : 'Hanya Super Admin yang dapat mengunci atau membuka periode tutup buku.'}
+          </p>
+        )}
       </div>
 
       {/* Quick-Start Adjustment Presets */}
@@ -1498,11 +1653,23 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
               ) : (
                 filteredAdjustments.map((adj, index) => {
                   const unitShort = units.find((u) => u.id === adj.unit)?.shortName || adj.unit;
+                  const adjLocked = isPeriodLocked(adj.period) || isPeriodLocked(adj.date);
                   return (
                     <tr key={adj.id} className={getAlternatingRowClass(index)}>
                       <td className="py-3.5 px-4 whitespace-nowrap align-top">
-                        <div className="font-mono font-bold text-xs text-black dark:text-white">
-                          {adj.journalNumber}
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-bold text-xs text-black dark:text-white">
+                            {adj.journalNumber}
+                          </span>
+                          {adjLocked && (
+                            <span
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-900/60 text-amber-950 dark:text-amber-200 text-[10px] font-bold"
+                              title={`Periode ${adj.period} sudah Tutup Buku`}
+                            >
+                              <Lock className="w-2.5 h-2.5" />
+                              <span>Kunci</span>
+                            </span>
+                          )}
                         </div>
                         <div className="font-mono text-xs text-black/80 dark:text-slate-400 mt-0.5">
                           {adj.date}
@@ -1567,14 +1734,20 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
                       <td className="py-3.5 px-4 text-center whitespace-nowrap align-top">
                         <button
                           type="button"
+                          disabled={adjLocked}
                           onClick={() =>
+                            !adjLocked &&
                             onSaveAdjustment({
                               ...adj,
                               status: adj.status === 'Posted' ? 'Draft' : 'Posted',
                             })
                           }
-                          title="Klik untuk ubah status Posted / Draft"
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border cursor-pointer transition ${
+                          title={
+                            adjLocked
+                              ? `Periode ${adj.period} sudah Tutup Buku`
+                              : 'Klik untuk ubah status Posted / Draft'
+                          }
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                             adj.status === 'Posted'
                               ? 'bg-white/90 dark:bg-emerald-900/60 text-black dark:text-emerald-300 border-black/25 dark:border-emerald-700'
                               : 'bg-amber-100 dark:bg-amber-900/50 text-black dark:text-amber-300 border-black/25 dark:border-amber-700'
@@ -1603,15 +1776,18 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
                           )}
                           <button
                             type="button"
-                            onClick={() => openEditAdjustment(adj)}
-                            className="p-1.5 rounded-lg bg-white/85 dark:bg-slate-800 text-black dark:text-amber-300 hover:bg-white border border-black/20 dark:border-slate-700 cursor-pointer"
-                            title="Edit Jurnal"
+                            disabled={adjLocked}
+                            onClick={() => !adjLocked && openEditAdjustment(adj)}
+                            className="p-1.5 rounded-lg bg-white/85 dark:bg-slate-800 text-black dark:text-amber-300 hover:bg-white border border-black/20 dark:border-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            title={adjLocked ? `Periode ${adj.period} sudah Tutup Buku` : 'Edit Jurnal'}
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
+                            disabled={adjLocked}
                             onClick={() => {
+                              if (adjLocked) return;
                               if (
                                 window.confirm(
                                   `Hapus jurnal penyesuaian ${adj.journalNumber} (${adj.description})?`
@@ -1620,8 +1796,8 @@ export const AdjustmentView: React.FC<AdjustmentViewProps> = ({
                                 onDeleteAdjustment(adj.id);
                               }
                             }}
-                            className="p-1.5 rounded-lg bg-white/85 dark:bg-slate-800 text-black dark:text-rose-400 hover:bg-white border border-black/20 dark:border-slate-700 cursor-pointer"
-                            title="Hapus Jurnal"
+                            className="p-1.5 rounded-lg bg-white/85 dark:bg-slate-800 text-black dark:text-rose-400 hover:bg-white border border-black/20 dark:border-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            title={adjLocked ? `Periode ${adj.period} sudah Tutup Buku` : 'Hapus Jurnal'}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

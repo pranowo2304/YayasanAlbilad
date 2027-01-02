@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Transaction, UnitType, TransactionType, DonationEvent, CoaAccount } from '../types';
+import { ClosedPeriod, Transaction, UnitType, TransactionType, DonationEvent, CoaAccount } from '../types';
 import { UNITS_DATA, INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '../data/seedData';
 import { getDefaultCashCoa, suggestCoaForTransaction } from '../data/coaData';
-import { ArrowLeft, Check, Sparkles, Layers, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Check, Sparkles, Layers, AlertCircle, Lock } from 'lucide-react';
 
 interface TransactionFormViewProps {
   onSave: (trx: Transaction) => void;
@@ -10,6 +10,7 @@ interface TransactionFormViewProps {
   initialData?: Transaction | null;
   donationEvents: DonationEvent[];
   coaAccounts: CoaAccount[];
+  closedPeriods?: ClosedPeriod[];
 }
 
 export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
@@ -18,6 +19,7 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
   initialData,
   donationEvents,
   coaAccounts,
+  closedPeriods = [],
 }) => {
   const [unit, setUnit] = useState<UnitType>('masjid');
   const [type, setType] = useState<TransactionType>('in');
@@ -158,9 +160,27 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
   const selectedCashAcc = activeCoaAccounts.find((a) => a.code === cashCoaCode);
   const currentUnitName = UNITS_DATA.find((u) => u.id === unit)?.shortName || unit;
 
+  const closedPeriodSet = useMemo(
+    () => new Set(closedPeriods.map((cp) => cp.period)),
+    [closedPeriods]
+  );
+
+  const selectedPeriodYm = date && date.length >= 7 ? date.slice(0, 7) : '';
+  const initialPeriodYm =
+    initialData?.date && initialData.date.length >= 7 ? initialData.date.slice(0, 7) : '';
+  const isPeriodLocked =
+    (selectedPeriodYm !== '' && closedPeriodSet.has(selectedPeriodYm)) ||
+    (initialPeriodYm !== '' && closedPeriodSet.has(initialPeriodYm));
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (isPeriodLocked) {
+      setFormError(
+        `Periode ${selectedPeriodYm || initialPeriodYm} sudah Tutup Buku (Terkunci). Hubungi Super Admin di menu Adjustment jika perlu membuka kunci periode.`
+      );
+      return;
+    }
     const parsedAmount = Number(amount);
     if (amount.trim() === '' || !Number.isFinite(parsedAmount) || parsedAmount < 0) {
       setFormError('Mohon masukkan nominal transaksi berupa angka yang valid.');
@@ -227,6 +247,15 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
       {/* Full Page Form Card */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 p-6 sm:p-10">
         <form onSubmit={handleSubmit} className="space-y-6">
+          {isPeriodLocked && (
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-center space-x-2">
+              <Lock className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-400" />
+              <span>
+                Periode <strong>{selectedPeriodYm || initialPeriodYm}</strong> sedang berstatus Tutup Buku (Terkunci). Pilih tanggal di periode terbuka atau minta Super Admin membuka kunci di menu Adjustment.
+              </span>
+            </div>
+          )}
+
           {formError && (
             <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -545,7 +574,8 @@ export const TransactionFormView: React.FC<TransactionFormViewProps> = ({
             </button>
             <button
               type="submit"
-              className="px-8 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow-xl transition flex items-center space-x-2 cursor-pointer"
+              disabled={isPeriodLocked}
+              className="px-8 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm shadow-xl transition flex items-center space-x-2 cursor-pointer"
             >
               <Check className="w-5 h-5" />
               <span>Simpan Transaksi Kas</span>

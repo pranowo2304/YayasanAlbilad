@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserAccess, BankAccount, Branch, CoaAccount, FixedAsset, JournalAdjustment, InterUnitLoan } from './types';
+import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserAccess, BankAccount, Branch, CoaAccount, FixedAsset, JournalAdjustment, InterUnitLoan, ClosedPeriod } from './types';
 import { UNITS_DATA, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES, INITIAL_ASSETS } from './data/seedData';
 import { INITIAL_COA_ACCOUNTS } from './data/coaData';
 import { Navbar } from './components/Navbar';
@@ -138,6 +138,11 @@ export default function App() {
     return saved ? JSON.parse(saved) : [];
   });
 
+  const [closedPeriods, setClosedPeriods] = useState<ClosedPeriod[]>(() => {
+    const saved = localStorage.getItem('al_bilad_closed_periods');
+    return saved ? JSON.parse(saved) : [];
+  });
+
   const [activeTab, setActiveTab] = useState<string>('public-portal');
   const [selectedUnitFilter, setSelectedUnitFilter] = useState<UnitType | 'all'>('all');
   const [selectedLedgerAccountCode, setSelectedLedgerAccountCode] = useState<string | undefined>(undefined);
@@ -265,6 +270,7 @@ export default function App() {
           cloudAssets,
           cloudAdjustments,
           cloudInterUnitLoans,
+          cloudClosedPeriods,
         ] = await Promise.all([
           fetchCollection<FoundationOfficial>('officials'),
           fetchCollection<FoundationDivision>('divisions'),
@@ -281,6 +287,7 @@ export default function App() {
           fetchCollection<FixedAsset>('assets'),
           fetchCollection<JournalAdjustment>('journalAdjustments'),
           fetchCollection<InterUnitLoan>('interUnitLoans'),
+          fetchCollection<ClosedPeriod>('closedPeriods'),
         ]);
 
         if (!isMounted) return;
@@ -296,6 +303,7 @@ export default function App() {
         setAssets(cloudAssets);
         setJournalAdjustments(cloudAdjustments);
         setInterUnitLoans(cloudInterUnitLoans);
+        setClosedPeriods(cloudClosedPeriods);
         setTransactions(cloudTrx);
         setDonationEvents(cloudEvents);
         setZiswafList(cloudZiswaf);
@@ -397,6 +405,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('al_bilad_inter_unit_loans', JSON.stringify(interUnitLoans));
   }, [interUnitLoans]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_closed_periods', JSON.stringify(closedPeriods));
+  }, [closedPeriods]);
 
   useEffect(() => {
     localStorage.setItem('al_bilad_dark', darkMode ? 'true' : 'false');
@@ -638,7 +650,20 @@ export default function App() {
   const totalOut = transactions.filter(t => t.type === 'out').reduce((sum, t) => sum + t.amount, 0);
   const totalBalance = totalIn - totalOut;
 
+  const isDateInClosedPeriod = (dateOrPeriod?: string): boolean => {
+    if (!dateOrPeriod || dateOrPeriod.length < 7) return false;
+    const period = dateOrPeriod.slice(0, 7);
+    return closedPeriods.some((cp) => cp.period === period);
+  };
+
   const handleSaveTransaction = (trx: Transaction) => {
+    if (
+      isDateInClosedPeriod(trx.date) ||
+      (editingTransaction && isDateInClosedPeriod(editingTransaction.date))
+    ) {
+      return;
+    }
+
     let enforcedUnit = trx.unit;
     if (currentUserRole === 'Bendahara Masjid') enforcedUnit = 'masjid';
     else if (currentUserRole === 'Bendahara TK') enforcedUnit = 'tk';
@@ -664,6 +689,8 @@ export default function App() {
   };
 
   const handleDeleteTransaction = (id: string) => {
+    const existing = transactions.find((t) => t.id === id);
+    if (existing && isDateInClosedPeriod(existing.date)) return;
     setTransactions(transactions.filter(t => t.id !== id));
     persistWrite(deleteDocument('transactions', id));
   };
@@ -756,27 +783,41 @@ export default function App() {
   };
 
   const handleImportTransactions = (newTrx: Transaction[]) => {
-    setTransactions((prev) => [...newTrx, ...prev]);
-    persistWrite(saveDocumentsBatch('transactions', newTrx));
+    const allowedTrx = newTrx.filter((t) => !isDateInClosedPeriod(t.date));
+    if (allowedTrx.length === 0) return;
+    setTransactions((prev) => [...allowedTrx, ...prev]);
+    persistWrite(saveDocumentsBatch('transactions', allowedTrx));
   };
 
   const handleUpdateTransaction = (trx: Transaction) => {
+    const existing = transactions.find((t) => t.id === trx.id);
+    if (
+      isDateInClosedPeriod(trx.date) ||
+      (existing && isDateInClosedPeriod(existing.date))
+    ) {
+      return;
+    }
     setTransactions((prev) => prev.map((t) => (t.id === trx.id ? trx : t)));
     persistWrite(saveDocument('transactions', trx));
   };
 
   const handleEditTransaction = (trx: Transaction) => {
+    if (isDateInClosedPeriod(trx.date)) return;
     setEditingTransaction(trx);
     setActiveTab('add-transaction');
   };
 
-  const handleAddBudget = (bg: Budget) => {
-    setBudgets([bg, ...budgets]);
+  const handleSaveBudget = (bg: Budget) => {
+    setBudgets((prev) =>
+      prev.some((item) => item.id === bg.id)
+        ? prev.map((item) => (item.id === bg.id ? bg : item))
+        : [bg, ...prev]
+    );
     persistWrite(saveDocument('budgetItems', bg));
   };
 
   const handleDeleteBudget = (id: string) => {
-    setBudgets(budgets.filter(b => b.id !== id));
+    setBudgets((prev) => prev.filter((b) => b.id !== id));
     persistWrite(deleteDocument('budgetItems', id));
   };
 
@@ -838,6 +879,15 @@ export default function App() {
   };
 
   const handleSaveAdjustment = (adj: JournalAdjustment) => {
+    const existing = journalAdjustments.find((item) => item.id === adj.id);
+    if (
+      isDateInClosedPeriod(adj.period) ||
+      isDateInClosedPeriod(adj.date) ||
+      (existing &&
+        (isDateInClosedPeriod(existing.period) || isDateInClosedPeriod(existing.date)))
+    ) {
+      return;
+    }
     setJournalAdjustments((prev) =>
       prev.some((item) => item.id === adj.id)
         ? prev.map((item) => (item.id === adj.id ? adj : item))
@@ -847,11 +897,52 @@ export default function App() {
   };
 
   const handleDeleteAdjustment = (id: string) => {
+    const existing = journalAdjustments.find((item) => item.id === id);
+    if (
+      existing &&
+      (isDateInClosedPeriod(existing.period) || isDateInClosedPeriod(existing.date))
+    ) {
+      return;
+    }
     setJournalAdjustments((prev) => prev.filter((item) => item.id !== id));
     persistWrite(deleteDocument('journalAdjustments', id));
   };
 
   const handleSaveInterUnitLoan = (loan: InterUnitLoan) => {
+    const existing = interUnitLoans.find((item) => item.id === loan.id);
+    if (!existing) {
+      if (isDateInClosedPeriod(loan.date)) return;
+    } else {
+      const coreChanged =
+        existing.date !== loan.date ||
+        existing.principalAmount !== loan.principalAmount ||
+        existing.lenderUnit !== loan.lenderUnit ||
+        existing.borrowerUnit !== loan.borrowerUnit ||
+        existing.lenderCashCoaCode !== loan.lenderCashCoaCode ||
+        existing.borrowerCashCoaCode !== loan.borrowerCashCoaCode;
+      if (
+        coreChanged &&
+        (isDateInClosedPeriod(existing.date) || isDateInClosedPeriod(loan.date))
+      ) {
+        return;
+      }
+      const existingRepMap = new Map(existing.repayments.map((r) => [r.id, r]));
+      const nextRepMap = new Map(loan.repayments.map((r) => [r.id, r]));
+      for (const rep of loan.repayments) {
+        const prevRep = existingRepMap.get(rep.id);
+        if (
+          (!prevRep || prevRep.date !== rep.date || prevRep.amount !== rep.amount) &&
+          (isDateInClosedPeriod(rep.date) || (prevRep && isDateInClosedPeriod(prevRep.date)))
+        ) {
+          return;
+        }
+      }
+      for (const prevRep of existing.repayments) {
+        if (!nextRepMap.has(prevRep.id) && isDateInClosedPeriod(prevRep.date)) {
+          return;
+        }
+      }
+    }
     setInterUnitLoans((prev) =>
       prev.some((item) => item.id === loan.id)
         ? prev.map((item) => (item.id === loan.id ? loan : item))
@@ -861,6 +952,14 @@ export default function App() {
   };
 
   const handleDeleteInterUnitLoan = (id: string) => {
+    const existing = interUnitLoans.find((item) => item.id === id);
+    if (
+      existing &&
+      (isDateInClosedPeriod(existing.date) ||
+        existing.repayments.some((r) => isDateInClosedPeriod(r.date)))
+    ) {
+      return;
+    }
     setInterUnitLoans((prev) => prev.filter((item) => item.id !== id));
     persistWrite(deleteDocument('interUnitLoans', id));
   };
@@ -916,6 +1015,34 @@ export default function App() {
       (BOOTSTRAPPED_ADMIN_EMAILS.includes(authUser.email.trim().toLowerCase()) ||
         resolvedUserAccess?.role === 'Super Admin')
   );
+
+  const handleLockPeriod = (period: string, notes?: string) => {
+    if (!isSuperAdminAccount) return;
+    const cleanPeriod = period.trim().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(cleanPeriod)) return;
+    const record: ClosedPeriod = {
+      id: `PERIOD-${cleanPeriod}`,
+      period: cleanPeriod,
+      closedAt: new Date().toISOString().split('T')[0],
+      closedBy: authUser?.email || currentUserRole,
+      ...(notes?.trim() ? { notes: notes.trim() } : {}),
+    };
+    setClosedPeriods((prev) => {
+      const next = prev.some((cp) => cp.period === cleanPeriod)
+        ? prev.map((cp) => (cp.period === cleanPeriod ? record : cp))
+        : [record, ...prev];
+      return next.sort((a, b) => b.period.localeCompare(a.period));
+    });
+    persistWrite(saveDocument('closedPeriods', record));
+  };
+
+  const handleUnlockPeriod = (period: string) => {
+    if (!isSuperAdminAccount) return;
+    const existing = closedPeriods.find((cp) => cp.period === period);
+    const targetId = existing?.id || `PERIOD-${period}`;
+    setClosedPeriods((prev) => prev.filter((cp) => cp.period !== period));
+    persistWrite(deleteDocument('closedPeriods', targetId));
+  };
 
   const handleAdminActivateUserAccount = async (
     targetUser: SystemUser,
@@ -1159,6 +1286,7 @@ export default function App() {
         logoUrl={settings.logoUrl}
         foundationName={settings.name}
         authUserEmail={authUser?.email}
+        isSuperAdmin={isSuperAdminAccount}
         onSignIn={handleGoogleSignIn}
         onSignOut={handleGoogleSignOut}
         units={units}
@@ -1166,6 +1294,10 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <Dashboard
             transactions={transactions}
+            adjustments={journalAdjustments}
+            interUnitLoans={interUnitLoans}
+            coaAccounts={coaAccounts}
+            closedPeriods={closedPeriods}
             units={units}
             selectedUnitFilter={selectedUnitFilter}
             setActiveTab={setActiveTab}
@@ -1181,6 +1313,7 @@ export default function App() {
           <TransactionsView
             transactions={transactions}
             coaAccounts={coaAccounts}
+            closedPeriods={closedPeriods}
             selectedUnitFilter={selectedUnitFilter}
             onOpenAddModal={() => {
               setEditingTransaction(null);
@@ -1200,6 +1333,7 @@ export default function App() {
             transactions={transactions}
             adjustments={journalAdjustments}
             coaAccounts={coaAccounts}
+            closedPeriods={closedPeriods}
             units={units}
             selectedUnitFilter={selectedUnitFilter}
             settings={settings}
@@ -1223,6 +1357,10 @@ export default function App() {
             selectedUnitFilter={selectedUnitFilter}
             settings={settings}
             currentUserEmail={authUser?.email}
+            closedPeriods={closedPeriods}
+            isSuperAdmin={isSuperAdminAccount}
+            onLockPeriod={handleLockPeriod}
+            onUnlockPeriod={handleUnlockPeriod}
             onSaveAdjustment={handleSaveAdjustment}
             onDeleteAdjustment={handleDeleteAdjustment}
             onNavigateToLedger={(accountCode) => {
@@ -1275,6 +1413,7 @@ export default function App() {
             initialData={editingTransaction}
             donationEvents={donationEvents}
             coaAccounts={coaAccounts}
+            closedPeriods={closedPeriods}
           />
         )}
 
@@ -1321,13 +1460,25 @@ export default function App() {
           <BudgetView
             budgets={budgets}
             transactions={transactions}
-            onAddBudget={handleAddBudget}
+            coaAccounts={coaAccounts}
+            units={units}
+            selectedUnitFilter={selectedUnitFilter}
+            onSaveBudget={handleSaveBudget}
             onDeleteBudget={handleDeleteBudget}
           />
         )}
 
         {activeTab === 'reports' && (
-          <ReportsView transactions={transactions} />
+          <ReportsView
+            transactions={transactions}
+            adjustments={journalAdjustments}
+            interUnitLoans={interUnitLoans}
+            coaAccounts={coaAccounts}
+            units={units}
+            settings={settings}
+            officials={officials}
+            selectedUnitFilter={selectedUnitFilter}
+          />
         )}
 
         {activeTab === 'analytics' && (

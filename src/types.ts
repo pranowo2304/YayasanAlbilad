@@ -264,3 +264,12 @@ export interface InterUnitLoan {
   repayments: InterUnitLoanRepayment[];
   createdBy?: string;
 }
+
+export interface ClosedPeriod {
+  id: string; // e.g., PERIOD-2026-12
+  period: string; // YYYY-MM
+  closedAt: string; // YYYY-MM-DD
+  closedBy: string;
+  notes?: string;
+}
+
