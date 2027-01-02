@@ -32,6 +32,15 @@ import {
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  TABLE_WRAPPER_CLASS,
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_SUBTOTAL_ROW_CLASS,
+  TABLE_TFOOT_ROW_CLASS,
+  TABLE_EMPTY_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface CoaConsolidationViewProps {
   coaAccounts: CoaAccount[];
@@ -1030,68 +1039,68 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-emerald-950 text-white uppercase tracking-wider text-[11px]">
+                <tr className={TABLE_THEAD_ROW_CLASS}>
                   <th className="py-3.5 px-4 min-w-[260px]">Pos Konsolidasi (ISAK 35)</th>
-                  <th className="py-3.5 px-3 text-right">Masjid</th>
-                  <th className="py-3.5 px-3 text-right">TK Islam</th>
-                  <th className="py-3.5 px-3 text-right">Pesantren</th>
-                  <th className="py-3.5 px-3 text-right">Yayasan Pusat</th>
-                  <th className="py-3.5 px-3 text-right text-amber-300">Eliminasi</th>
-                  <th className="py-3.5 px-4 text-right bg-emerald-900 text-amber-300">Konsolidasi Yayasan</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap">Masjid</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap">TK Islam</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap">Pesantren</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap">Yayasan Pusat</th>
+                  <th className="py-3.5 px-3 text-right text-amber-300 whitespace-nowrap">Eliminasi</th>
+                  <th className="py-3.5 px-4 text-right bg-blue-950 dark:bg-slate-900 text-amber-300 whitespace-nowrap">Konsolidasi Yayasan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className={TABLE_TBODY_CLASS}>
                 {consolidationData.sections.map((sec) => (
                   <React.Fragment key={sec.group}>
                     {/* Section Header */}
-                    <tr className="bg-slate-100/90 dark:bg-slate-800/80">
-                      <td colSpan={7} className="py-2.5 px-4 font-bold text-slate-800 dark:text-white uppercase tracking-wider text-[11px]">
+                    <tr className="bg-slate-300 dark:bg-slate-800/90 border-y border-slate-400 dark:border-slate-700">
+                      <td colSpan={7} className="py-2.5 px-4 font-extrabold text-black dark:text-white uppercase tracking-wider text-[11px]">
                         {GROUP_META[sec.group].number}. {GROUP_META[sec.group].label}
                       </td>
                     </tr>
 
-                    {sec.lines.map((line) => {
+                    {sec.lines.map((line, lineIdx) => {
                       const isExpanded = Boolean(expandedGroups[line.code]);
                       return (
                         <React.Fragment key={line.code}>
                           <tr
                             onClick={() => toggleExpand(line.code)}
-                            className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
+                            className={getAlternatingRowClass(lineIdx, 'cursor-pointer')}
                           >
-                            <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">
+                            <td className="py-3 px-4 font-bold text-black dark:text-slate-100">
                               <div className="flex items-center space-x-2">
                                 {isExpanded ? (
-                                  <ChevronDown className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                  <ChevronDown className="w-3.5 h-3.5 text-blue-900 dark:text-emerald-400 shrink-0" />
                                 ) : (
-                                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <ChevronRight className="w-3.5 h-3.5 text-black/70 dark:text-slate-400 shrink-0" />
                                 )}
-                                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                <span className="font-mono font-bold text-black dark:text-emerald-400">
                                   {line.code}
                                 </span>
                                 <span>{line.name}</span>
-                                <span className="text-[10px] text-slate-400 font-normal">
+                                <span className="text-[10px] text-black/75 dark:text-slate-400 font-semibold">
                                   ({line.childAccounts.length})
                                 </span>
                               </div>
                             </td>
-                            <td className="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                               {line.masjid !== 0 ? formatRupiah(line.masjid) : '-'}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                               {line.tk !== 0 ? formatRupiah(line.tk) : '-'}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                               {line.pesantren !== 0 ? formatRupiah(line.pesantren) : '-'}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                               {line.yayasan !== 0 ? formatRupiah(line.yayasan) : '-'}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                            <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-black dark:text-rose-400 whitespace-nowrap">
                               {applyElimination && line.elimination !== 0
                                 ? `(${formatRupiah(line.elimination)})`
                                 : '-'}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white bg-emerald-50/40 dark:bg-emerald-950/20 whitespace-nowrap">
+                            <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-white bg-blue-300/40 dark:bg-emerald-950/20 whitespace-nowrap">
                               {formatRupiah(line.consolidated)}
                             </td>
                           </tr>
@@ -1101,17 +1110,17 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                             line.childAccounts.map(({ account, balance }) => (
                               <tr
                                 key={account.id}
-                                className="bg-slate-50/70 dark:bg-slate-900/60 text-[11px] text-slate-600 dark:text-slate-400"
+                                className="bg-white/95 dark:bg-slate-900/60 text-[11px] text-black dark:text-slate-300 divide-x divide-slate-300/70 dark:divide-slate-800/80"
                               >
                                 <td className="py-2 pl-10 pr-4">
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center space-x-2">
-                                      <span className="font-mono font-semibold text-slate-500">
+                                      <span className="font-mono font-bold text-black/80 dark:text-slate-400">
                                         {account.code}
                                       </span>
-                                      <span>{account.name}</span>
+                                      <span className="font-medium">{account.name}</span>
                                       {account.isInterUnitElimination && (
-                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 font-bold uppercase">
+                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 font-bold uppercase">
                                           Eliminasi
                                         </span>
                                       )}
@@ -1123,31 +1132,31 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                                           e.stopPropagation();
                                           onNavigateToLedger(account.code);
                                         }}
-                                        className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                        className="text-[10px] font-bold text-blue-900 dark:text-emerald-400 hover:underline cursor-pointer"
                                       >
                                         Buku Besar →
                                       </button>
                                     )}
                                   </div>
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                                   {account.unit === 'masjid' ? formatRupiah(balance) : ''}
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                                   {account.unit === 'tk' ? formatRupiah(balance) : ''}
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                                   {account.unit === 'pesantren' ? formatRupiah(balance) : ''}
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                                   {account.unit === 'yayasan' ? formatRupiah(balance) : ''}
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono text-rose-500 whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400 whitespace-nowrap">
                                   {applyElimination && account.isInterUnitElimination && balance !== 0
                                     ? `(${formatRupiah(balance)})`
                                     : ''}
                                 </td>
-                                <td className="py-2 px-4 text-right font-mono whitespace-nowrap">
+                                <td className="py-2 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
                                   {formatRupiah(
                                     applyElimination && account.isInterUnitElimination ? 0 : balance
                                   )}
@@ -1159,28 +1168,28 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                     })}
 
                     {/* Section Subtotal */}
-                    <tr className="bg-slate-50 dark:bg-slate-800/50 font-bold text-slate-900 dark:text-white border-t border-slate-200 dark:border-slate-700">
+                    <tr className={TABLE_SUBTOTAL_ROW_CLASS}>
                       <td className="py-2.5 px-4 uppercase text-[11px]">
                         Total {GROUP_META[sec.group].label}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatRupiah(sec.subtotal.masjid)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatRupiah(sec.subtotal.tk)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatRupiah(sec.subtotal.pesantren)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatRupiah(sec.subtotal.yayasan)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {applyElimination && sec.subtotal.elimination !== 0
                           ? `(${formatRupiah(sec.subtotal.elimination)})`
                           : '-'}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatRupiah(sec.subtotal.consolidated)}
                       </td>
                     </tr>
@@ -1188,28 +1197,28 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                 ))}
               </tbody>
               <tfoot>
-                <tr className="bg-emerald-950 text-white font-bold">
+                <tr className={TABLE_TFOOT_ROW_CLASS}>
                   <td className="py-4 px-4 uppercase tracking-wider text-xs">
                     Surplus / (Defisit) Bersih (Pendapatan − Beban)
                   </td>
-                  <td className="py-4 px-3 text-right font-mono whitespace-nowrap">
+                  <td className="py-4 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                     {formatRupiah(consolidationData.netSurplus.masjid)}
                   </td>
-                  <td className="py-4 px-3 text-right font-mono whitespace-nowrap">
+                  <td className="py-4 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                     {formatRupiah(consolidationData.netSurplus.tk)}
                   </td>
-                  <td className="py-4 px-3 text-right font-mono whitespace-nowrap">
+                  <td className="py-4 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                     {formatRupiah(consolidationData.netSurplus.pesantren)}
                   </td>
-                  <td className="py-4 px-3 text-right font-mono whitespace-nowrap">
+                  <td className="py-4 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                     {formatRupiah(consolidationData.netSurplus.yayasan)}
                   </td>
-                  <td className="py-4 px-3 text-right font-mono text-amber-300 whitespace-nowrap">
+                  <td className="py-4 px-3 text-right font-mono tabular-nums text-amber-300 whitespace-nowrap">
                     {applyElimination && consolidationData.netSurplus.elimination !== 0
                       ? `(${formatRupiah(consolidationData.netSurplus.elimination)})`
                       : '-'}
                   </td>
-                  <td className="py-4 px-4 text-right font-mono text-amber-300 bg-emerald-900 text-sm whitespace-nowrap">
+                  <td className="py-4 px-4 text-right font-mono tabular-nums text-amber-300 bg-blue-900 dark:bg-slate-900 text-sm whitespace-nowrap">
                     {formatRupiah(consolidationData.netSurplus.consolidated)}
                   </td>
                 </tr>
@@ -1221,71 +1230,71 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
 
       {/* TAB 2: MASTER COA 3 LEMBAGA & YAYASAN PUSAT */}
       {activeSubTab === 'coa' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
+        <div className={TABLE_WRAPPER_CLASS}>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="py-3.5 px-4">Kode</th>
-                  <th className="py-3.5 px-4">Nama Akun</th>
-                  <th className="py-3.5 px-4">Unit Lembaga</th>
-                  <th className="py-3.5 px-4">Pos Konsolidasi Yayasan</th>
-                  <th className="py-3.5 px-4">Klasifikasi</th>
-                  <th className="py-3.5 px-4 text-right">Saldo Awal</th>
-                  <th className="py-3.5 px-4 text-right">Saldo Berjalan</th>
-                  <th className="py-3.5 px-4 text-center">Aksi</th>
+                <tr className={TABLE_THEAD_ROW_CLASS}>
+                  <th className="py-4 px-4 whitespace-nowrap">Kode</th>
+                  <th className="py-4 px-4 whitespace-nowrap">Nama Akun</th>
+                  <th className="py-4 px-4 whitespace-nowrap">Unit Lembaga</th>
+                  <th className="py-4 px-4 whitespace-nowrap">Pos Konsolidasi Yayasan</th>
+                  <th className="py-4 px-4 whitespace-nowrap">Klasifikasi</th>
+                  <th className="py-4 px-4 text-right whitespace-nowrap">Saldo Awal</th>
+                  <th className="py-4 px-4 text-right whitespace-nowrap">Saldo Berjalan</th>
+                  <th className="py-4 px-4 text-center whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredAccounts.map((acc) => {
+              <tbody className={TABLE_TBODY_CLASS}>
+                {filteredAccounts.map((acc, index) => {
                   const unitInfo = UNITS_DATA.find((u) => u.id === acc.unit);
                   const bal = balancesByCode.get(acc.code);
                   const isDynamic = acc.id.startsWith('COA-DYN-');
                   return (
-                    <tr key={acc.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <tr key={acc.id} className={getAlternatingRowClass(index)}>
+                      <td className="py-3 px-4 font-mono text-xs font-bold text-black dark:text-emerald-400 whitespace-nowrap">
                         {acc.code}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                        <div className="font-bold text-black dark:text-white flex items-center gap-1.5 flex-wrap">
                           <span>{acc.name}</span>
                           {acc.isInterUnitElimination && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 font-bold">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/85 dark:bg-rose-900/40 text-black dark:text-rose-300 border border-black/25 dark:border-rose-800 font-bold">
                               Eliminasi
                             </span>
                           )}
                         </div>
                         {acc.mappedCategory && (
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] font-medium text-black/80 dark:text-slate-400">
                             Auto-jurnal: {acc.mappedCategory}
                           </div>
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${unitInfo?.badgeColor}`}>
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700">
                           {unitInfo?.shortName || acc.unit}
                         </span>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
+                        <div className="text-xs font-mono font-bold text-black dark:text-slate-300">
                           {acc.consolidationCode}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                        <div className="text-[11px] font-medium text-black/80 dark:text-slate-400 max-w-xs truncate">
                           {acc.consolidationName}
                         </div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${GROUP_META[acc.group].badge}`}>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
                           {GROUP_META[acc.group].number} - {GROUP_META[acc.group].label}
                         </span>
-                        <div className="text-[10px] uppercase text-slate-400 mt-0.5">
+                        <div className="text-[10px] font-semibold uppercase text-black/75 dark:text-slate-400 mt-0.5">
                           Normal: {acc.normalBalance}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-medium text-black dark:text-slate-400 whitespace-nowrap">
                         {formatRupiah(acc.openingBalance || 0)}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-black dark:text-white whitespace-nowrap">
                         {formatRupiah(bal?.ending || 0)}
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
@@ -1293,7 +1302,7 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                           {onNavigateToLedger && (
                             <button
                               onClick={() => onNavigateToLedger(acc.code)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer"
+                              className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-emerald-900 hover:bg-white/75 dark:hover:text-emerald-400 dark:hover:bg-emerald-950/40 transition cursor-pointer"
                               title="Buka di Buku Besar"
                             >
                               <Building2 className="w-4 h-4" />
@@ -1303,7 +1312,7 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                             <>
                               <button
                                 onClick={() => openEditForm(acc)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition cursor-pointer"
+                                className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-amber-800 hover:bg-white/75 dark:hover:text-amber-400 dark:hover:bg-amber-950/40 transition cursor-pointer"
                                 title="Edit Akun & Saldo Awal"
                               >
                                 <Edit3 className="w-4 h-4" />
@@ -1314,7 +1323,7 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                                     onDeleteCoaAccount(acc.id);
                                   }
                                 }}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                                className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-rose-700 hover:bg-white/75 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition cursor-pointer"
                                 title="Hapus Akun"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1327,8 +1336,8 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
                   );
                 })}
                 {filteredAccounts.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400 text-sm">
+                  <tr className={TABLE_EMPTY_ROW_CLASS}>
+                    <td colSpan={8} className="py-12 text-center font-medium text-sm">
                       Tidak ada akun COA yang sesuai dengan filter.
                     </td>
                   </tr>

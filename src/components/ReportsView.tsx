@@ -6,6 +6,12 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
+import {
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_EMPTY_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface ReportsViewProps {
   transactions: Transaction[];
@@ -226,44 +232,51 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ transactions }) => {
         </div>
 
         {/* Table Preview */}
-        <div className="overflow-x-auto pt-4">
+        <div className="overflow-x-auto mt-4 rounded-xl border border-slate-300 dark:border-slate-800">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
-              <tr className="bg-slate-100 text-slate-700 uppercase font-semibold">
-                <th className="py-3 px-3">Tanggal</th>
-                <th className="py-3 px-3">No. Bukti</th>
-                <th className="py-3 px-3">Unit</th>
-                <th className="py-3 px-3">Uraian Keterangan</th>
-                <th className="py-3 px-3 text-right">Pemasukan</th>
-                <th className="py-3 px-3 text-right">Pengeluaran</th>
+              <tr className={TABLE_THEAD_ROW_CLASS}>
+                <th className="py-3.5 px-3 whitespace-nowrap">Tanggal</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">No. Bukti</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Unit</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Uraian Keterangan</th>
+                <th className="py-3.5 px-3 text-right whitespace-nowrap">Pemasukan</th>
+                <th className="py-3.5 px-3 text-right whitespace-nowrap">Pengeluaran</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredTrx.map((t) => {
+            <tbody className={TABLE_TBODY_CLASS}>
+              {filteredTrx.map((t, index) => {
                 const isIn = t.type === 'in';
                 const unitInfo = UNITS_DATA.find(u => u.id === t.unit);
                 return (
-                  <tr key={t.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-3 font-medium text-slate-800">{t.date}</td>
-                    <td className="py-3 px-3 font-mono text-slate-500">{t.receiptNumber || t.id}</td>
-                    <td className="py-3 px-3">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${unitInfo?.badgeColor}`}>
+                  <tr key={t.id} className={getAlternatingRowClass(index)}>
+                    <td className="py-3 px-3 font-bold text-black dark:text-slate-100 whitespace-nowrap tabular-nums">{t.date}</td>
+                    <td className="py-3 px-3 font-mono font-medium text-black/85 dark:text-slate-300 whitespace-nowrap">{t.receiptNumber || t.id}</td>
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700">
                         {unitInfo?.shortName}
                       </span>
                     </td>
                     <td className="py-3 px-3">
-                      <div className="font-bold text-slate-800">{t.category}</div>
-                      <div className="text-xs text-slate-500">{t.description} ({t.donorOrRecipient})</div>
+                      <div className="font-bold text-black dark:text-slate-100">{t.category}</div>
+                      <div className="text-xs font-medium text-black/85 dark:text-slate-400">{t.description} ({t.donorOrRecipient})</div>
                     </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-emerald-700">
+                    <td className="py-3 px-3 text-right font-mono font-bold tabular-nums text-black dark:text-emerald-400 whitespace-nowrap">
                       {isIn ? formatRupiah(t.amount) : '-'}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-rose-600">
+                    <td className="py-3 px-3 text-right font-mono font-bold tabular-nums text-black dark:text-rose-400 whitespace-nowrap">
                       {!isIn ? formatRupiah(t.amount) : '-'}
                     </td>
                   </tr>
                 );
               })}
+              {filteredTrx.length === 0 && (
+                <tr className={TABLE_EMPTY_ROW_CLASS}>
+                  <td colSpan={6} className="py-8 text-center font-medium">
+                    Belum ada transaksi pada laporan ini.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

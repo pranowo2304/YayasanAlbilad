@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { ZiswafRecord, UnitType } from '../types';
 import { UNITS_DATA } from '../data/seedData';
 import { HeartHandshake, Plus, Check, Trash2, Filter } from 'lucide-react';
+import {
+  TABLE_WRAPPER_CLASS,
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_EMPTY_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface ZiswafViewProps {
   ziswafList: ZiswafRecord[];
@@ -181,57 +188,59 @@ export const ZiswafView: React.FC<ZiswafViewProps> = ({ ziswafList, onAddZiswaf,
       </div>
 
       {/* Ziswaf Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div className={TABLE_WRAPPER_CLASS}>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <th className="py-3.5 px-4">Tanggal & ID</th>
-                <th className="py-3.5 px-4">Jenis</th>
-                <th className="py-3.5 px-4">Unit Lembaga</th>
-                <th className="py-3.5 px-4">Muzaki / Wakif</th>
-                <th className="py-3.5 px-4">Peruntukan / Penyaluran</th>
-                <th className="py-3.5 px-4 text-right">Nominal</th>
-                <th className="py-3.5 px-4 text-center">Status</th>
-                <th className="py-3.5 px-4 text-center">Aksi</th>
+              <tr className={TABLE_THEAD_ROW_CLASS}>
+                <th className="py-4 px-4 whitespace-nowrap">Tanggal & ID</th>
+                <th className="py-4 px-4 whitespace-nowrap">Jenis</th>
+                <th className="py-4 px-4 whitespace-nowrap">Unit Lembaga</th>
+                <th className="py-4 px-4 whitespace-nowrap">Muzaki / Wakif</th>
+                <th className="py-4 px-4 whitespace-nowrap">Peruntukan / Penyaluran</th>
+                <th className="py-4 px-4 text-right whitespace-nowrap">Nominal</th>
+                <th className="py-4 px-4 text-center whitespace-nowrap">Status</th>
+                <th className="py-4 px-4 text-center whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {filteredList.map((item) => {
+            <tbody className={`${TABLE_TBODY_CLASS} text-sm`}>
+              {filteredList.map((item, index) => {
                 const unitInfo = UNITS_DATA.find(u => u.id === item.unit);
                 const isDisbursed = item.status === 'Disalurkan';
                 return (
-                  <tr key={item.id} className="hover:bg-slate-50 transition">
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800">{item.date}</div>
-                      <div className="text-xs font-mono text-slate-400">{item.id}</div>
+                  <tr key={item.id} className={getAlternatingRowClass(index)}>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <div className="font-bold text-black dark:text-slate-100 tabular-nums">{item.date}</div>
+                      <div className="text-xs font-mono font-medium text-black/80 dark:text-slate-400">{item.id}</div>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-white/85 text-black border border-black/20 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-800">
                         {item.type}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${unitInfo?.badgeColor}`}>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700">
                         {unitInfo?.shortName}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-medium text-slate-800">{item.donorName}</td>
-                    <td className="py-3.5 px-4 text-slate-600 text-xs">{item.beneficiaryOrPurpose}</td>
-                    <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-700">
+                    <td className="py-3.5 px-4 font-bold text-black dark:text-slate-100">{item.donorName}</td>
+                    <td className="py-3.5 px-4 text-black/90 dark:text-slate-300 text-xs font-medium">{item.beneficiaryOrPurpose}</td>
+                    <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-emerald-400 whitespace-nowrap">
                       {formatRupiah(item.amount)}
                     </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${
-                        isDisbursed ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      <span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-bold border ${
+                        isDisbursed
+                          ? 'bg-white/85 text-black border-black/25 dark:bg-indigo-900/60 dark:text-indigo-200 dark:border-indigo-700'
+                          : 'bg-white/85 text-black border-black/25 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-700'
                       }`}>
                         {item.status}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <button
                         onClick={() => onDeleteZiswaf(item.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                        className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-rose-700 hover:bg-white/75 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 transition cursor-pointer"
                         title="Hapus"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -241,8 +250,8 @@ export const ZiswafView: React.FC<ZiswafViewProps> = ({ ziswafList, onAddZiswaf,
                 );
               })}
               {filteredList.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                <tr className={TABLE_EMPTY_ROW_CLASS}>
+                  <td colSpan={8} className="py-12 text-center font-semibold">
                     Belum ada data ZISWAF untuk filter ini.
                   </td>
                 </tr>

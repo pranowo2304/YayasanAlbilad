@@ -2,6 +2,12 @@ import React, { useState } from 'react';
 import { DonationEvent, UnitType, Transaction } from '../types';
 import { UNITS_DATA } from '../data/seedData';
 import { Calendar, Plus, Trash2, Check, Users, X, FileText, Edit3 } from 'lucide-react';
+import {
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_EMPTY_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface DonationEventsViewProps {
   events: DonationEvent[];
@@ -376,30 +382,30 @@ export const DonationEventsView: React.FC<DonationEventsViewProps> = ({ events, 
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase font-semibold">
-                      <th className="py-3 px-3">Tanggal</th>
-                      <th className="py-3 px-3">Nama Donatur</th>
-                      <th className="py-3 px-3">Kategori</th>
-                      <th className="py-3 px-3 text-right">Nominal</th>
+                    <tr className={TABLE_THEAD_ROW_CLASS}>
+                      <th className="py-3.5 px-3 whitespace-nowrap">Tanggal</th>
+                      <th className="py-3.5 px-3 whitespace-nowrap">Nama Donatur</th>
+                      <th className="py-3.5 px-3 whitespace-nowrap">Kategori</th>
+                      <th className="py-3.5 px-3 text-right whitespace-nowrap">Nominal</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {transactions.filter(t => t.eventId === selectedEventForDonors.id).map((t) => (
-                      <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="py-3 px-3 font-medium text-slate-800 dark:text-slate-200">{t.date}</td>
-                        <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">{t.donorOrRecipient}</td>
-                        <td className="py-3 px-3 text-slate-500">{t.category}</td>
-                        <td className="py-3 px-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  <tbody className={TABLE_TBODY_CLASS}>
+                    {transactions.filter(t => t.eventId === selectedEventForDonors.id).map((t, index) => (
+                      <tr key={t.id} className={getAlternatingRowClass(index)}>
+                        <td className="py-3 px-3 font-bold text-black dark:text-slate-200 tabular-nums whitespace-nowrap">{t.date}</td>
+                        <td className="py-3 px-3 font-bold text-black dark:text-white">{t.donorOrRecipient}</td>
+                        <td className="py-3 px-3 font-medium text-black/85 dark:text-slate-300">{t.category}</td>
+                        <td className="py-3 px-3 text-right font-mono font-bold tabular-nums text-black dark:text-emerald-400 whitespace-nowrap">
                           {formatRupiah(t.amount)}
                         </td>
                       </tr>
                     ))}
                     {transactions.filter(t => t.eventId === selectedEventForDonors.id).length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="py-8 text-center text-slate-400">
+                      <tr className={TABLE_EMPTY_ROW_CLASS}>
+                        <td colSpan={4} className="py-8 text-center font-medium">
                           Belum ada transaksi donatur yang dikaitkan ke event ini.
                         </td>
                       </tr>

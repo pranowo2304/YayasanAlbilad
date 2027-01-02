@@ -3,6 +3,12 @@ import { FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser,
 import { UNITS_DATA } from '../data/seedData';
 import { firebaseProjectId } from '../firebase';
 import { Building, Shield, Save, Plus, Trash2, Edit3, Check, Award, Upload, GitBranch, CreditCard, Database, KeyRound, Mail, Eye, EyeOff, Lock } from 'lucide-react';
+import {
+  TABLE_WRAPPER_CLASS,
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface SettingsViewProps {
   settings: FoundationSettings;
@@ -1158,55 +1164,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </form>
           )}
 
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
+          <div className={TABLE_WRAPPER_CLASS}>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Nama & Email</th>
-                    <th className="py-3.5 px-4">Role / Hak Akses</th>
-                    <th className="py-3.5 px-4">Unit Lingkup</th>
-                    <th className="py-3.5 px-4 text-center">Status</th>
-                    <th className="py-3.5 px-4 text-center">Aksi</th>
+                  <tr className={TABLE_THEAD_ROW_CLASS}>
+                    <th className="py-4 px-4 whitespace-nowrap">Nama & Email</th>
+                    <th className="py-4 px-4 whitespace-nowrap">Role / Hak Akses</th>
+                    <th className="py-4 px-4 whitespace-nowrap">Unit Lingkup</th>
+                    <th className="py-4 px-4 text-center whitespace-nowrap">Status</th>
+                    <th className="py-4 px-4 text-center whitespace-nowrap">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                  {users.map((usr) => {
+                <tbody className={`${TABLE_TBODY_CLASS} text-sm`}>
+                  {users.map((usr, index) => {
                     const isEditingThis = editingUserId === usr.id && isUserModalOpen;
                     const isActivatingThis = activatingUser?.id === usr.id;
                     return (
                       <tr
                         key={usr.id}
-                        className={`transition ${
+                        className={
                           isEditingThis || isActivatingThis
-                            ? 'bg-amber-50/70 dark:bg-amber-950/20'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                        }`}
+                            ? 'bg-amber-200/80 dark:bg-amber-950/30 text-black dark:text-slate-100 divide-x divide-slate-300/80 dark:divide-slate-800/80 transition'
+                            : getAlternatingRowClass(index)
+                        }
                       >
                         <td className="py-3.5 px-4">
-                          <div className="font-bold text-slate-900 dark:text-white">{usr.name}</div>
-                          <div className="text-xs text-slate-400 font-mono">{usr.email}</div>
+                          <div className="font-bold text-black dark:text-white">{usr.name}</div>
+                          <div className="text-xs text-black/80 dark:text-slate-400 font-mono">{usr.email}</div>
                         </td>
-                        <td className="py-3.5 px-4">
-                          <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-bold bg-white/85 dark:bg-amber-900/60 text-black dark:text-amber-300 border border-black/20 dark:border-amber-800">
                             {usr.role}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300 uppercase text-xs">
+                        <td className="py-3.5 px-4 font-bold text-black dark:text-slate-300 uppercase text-xs whitespace-nowrap">
                           {usr.unit}
                         </td>
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <span
-                            className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${
+                            className={`inline-flex px-2.5 py-1 rounded-md text-xs font-bold border ${
                               usr.status === 'Aktif'
-                                ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
-                                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                ? 'bg-white/85 dark:bg-emerald-900/60 text-black dark:text-emerald-300 border-black/25 dark:border-emerald-800'
+                                : 'bg-slate-300 dark:bg-slate-800 text-black dark:text-slate-400 border-slate-400 dark:border-slate-700'
                             }`}
                           >
                             {usr.status}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           {isSuperAdmin ? (
                             <div className="inline-flex items-center space-x-1">
                               {onActivateUserAccount && (
@@ -1220,7 +1226,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                     setActivationConfirmPassword('');
                                     setShowActivationPassword(false);
                                   }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold inline-flex items-center space-x-1 transition cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-emerald-950/60 text-black dark:text-emerald-300 hover:bg-white dark:hover:bg-emerald-900/60 border border-black/25 dark:border-emerald-800 text-xs font-bold inline-flex items-center space-x-1 transition cursor-pointer"
                                   title="Aktivasi Akun Login Baru"
                                 >
                                   <KeyRound className="w-3.5 h-3.5" />
@@ -1238,7 +1244,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                     setUserSyncFeedback(result);
                                     setResettingUserId(null);
                                   }}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer disabled:opacity-50"
+                                  className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-emerald-900 hover:bg-white/75 dark:hover:text-emerald-400 dark:hover:bg-emerald-950/40 transition cursor-pointer disabled:opacity-50"
                                   title="Kirim Link Reset Password"
                                 >
                                   <Mail className="w-4 h-4" />
@@ -1250,7 +1256,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   setActivatingUser(null);
                                   openEditUser(usr);
                                 }}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition cursor-pointer"
+                                className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-amber-800 hover:bg-white/75 dark:hover:text-amber-400 dark:hover:bg-amber-950/40 transition cursor-pointer"
                                 title="Edit User"
                               >
                                 <Edit3 className="w-4 h-4" />
@@ -1258,14 +1264,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onDeleteUser(usr.id)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                                className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-rose-700 hover:bg-white/75 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition cursor-pointer"
                                 title="Hapus User"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           ) : (
-                            <span className="text-xs text-slate-400">-</span>
+                            <span className="text-xs text-black/70 dark:text-slate-400">-</span>
                           )}
                         </td>
                       </tr>

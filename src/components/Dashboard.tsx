@@ -5,6 +5,12 @@ import {
   UnitType 
 } from '../types';
 import { UNITS_DATA } from '../data/seedData';
+import {
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_EMPTY_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 import { 
   TrendingUp, 
   TrendingDown, 
@@ -322,60 +328,60 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Recent Transactions Table */}
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200 dark:border-slate-800">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-lg font-bold text-slate-800 font-serif">Transaksi Kas Terbaru</h3>
-            <p className="text-xs text-slate-500">Daftar transaksi mutasi kas masuk dan keluar terakhir</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white font-serif">Transaksi Kas Terbaru</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Daftar transaksi mutasi kas masuk dan keluar terakhir</p>
           </div>
           <button
             onClick={() => setActiveTab('transactions')}
-            className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1"
+            className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 flex items-center space-x-1 cursor-pointer"
           >
             <span>Lihat Semua ({transactions.length})</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <th className="py-3 px-4">Tanggal & No</th>
-                <th className="py-3 px-4">Unit Lembaga</th>
-                <th className="py-3 px-4">Kategori & Keterangan</th>
-                <th className="py-3 px-4">Donatur / Penerima</th>
-                <th className="py-3 px-4 text-right">Nominal</th>
+              <tr className={TABLE_THEAD_ROW_CLASS}>
+                <th className="py-3.5 px-4 whitespace-nowrap">Tanggal & No</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Unit Lembaga</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Kategori & Keterangan</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Donatur / Penerima</th>
+                <th className="py-3.5 px-4 text-right whitespace-nowrap">Nominal</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {filteredTrx.slice(0, 5).map((trx) => {
+            <tbody className={`${TABLE_TBODY_CLASS} text-sm`}>
+              {filteredTrx.slice(0, 5).map((trx, index) => {
                 const unitInfo = units.find(u => u.id === trx.unit);
                 const isIn = trx.type === 'in';
                 return (
-                  <tr 
+                  <tr
                     key={trx.id}
                     onClick={() => onSelectTransaction(trx)}
-                    className="hover:bg-slate-50 transition cursor-pointer"
+                    className={getAlternatingRowClass(index, 'cursor-pointer')}
                   >
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-slate-800">{trx.date}</div>
-                      <div className="text-xs font-mono text-slate-400">{trx.receiptNumber || trx.id}</div>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <div className="font-bold text-black dark:text-slate-100 tabular-nums">{trx.date}</div>
+                      <div className="text-xs font-mono font-medium text-black/80 dark:text-slate-400">{trx.receiptNumber || trx.id}</div>
                     </td>
-                    <td className="py-3 px-4">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${unitInfo?.badgeColor || 'bg-slate-100 text-slate-800'}`}>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700">
                         {unitInfo?.shortName || trx.unit}
                       </span>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-800">{trx.category}</div>
-                      <div className="text-xs text-slate-500 truncate max-w-xs">{trx.description}</div>
+                      <div className="font-bold text-black dark:text-slate-100">{trx.category}</div>
+                      <div className="text-xs font-medium text-black/85 dark:text-slate-400 truncate max-w-xs">{trx.description}</div>
                     </td>
-                    <td className="py-3 px-4 text-slate-600 text-xs font-medium">
+                    <td className="py-3 px-4 text-black dark:text-slate-300 text-xs font-semibold">
                       {trx.donorOrRecipient}
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <span className={`inline-flex items-center font-mono font-bold ${isIn ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <span className={`inline-flex items-center font-mono font-bold tabular-nums text-black ${isIn ? 'dark:text-emerald-400' : 'dark:text-rose-400'}`}>
                         {isIn ? '+' : '-'}{formatRupiah(trx.amount)}
                       </span>
                     </td>
@@ -383,8 +389,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 );
               })}
               {filteredTrx.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                <tr className={TABLE_EMPTY_ROW_CLASS}>
+                  <td colSpan={5} className="py-8 text-center font-medium">
                     Tidak ada data transaksi untuk filter ini.
                   </td>
                 </tr>

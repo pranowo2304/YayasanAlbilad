@@ -12,6 +12,11 @@ import {
   Layers,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import {
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface ImportBankStatementModalProps {
   isOpen: boolean;
@@ -687,18 +692,18 @@ export const ImportBankStatementModal: React.FC<ImportBankStatementModalProps> =
                 </div>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl">
+              <div className="overflow-x-auto border border-slate-300 dark:border-slate-800 rounded-2xl">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase font-semibold">
-                      <th className="py-3 px-3">Tanggal</th>
-                      <th className="py-3 px-3">Uraian & Pihak Terkait</th>
-                      <th className="py-3 px-3 text-right">Nominal</th>
-                      <th className="py-3 px-3">Unit</th>
-                      <th className="py-3 px-3 min-w-[260px]">Akun COA Pos Transaksi</th>
+                    <tr className={TABLE_THEAD_ROW_CLASS}>
+                      <th className="py-3.5 px-3 whitespace-nowrap">Tanggal</th>
+                      <th className="py-3.5 px-3 whitespace-nowrap">Uraian & Pihak Terkait</th>
+                      <th className="py-3.5 px-3 text-right whitespace-nowrap">Nominal</th>
+                      <th className="py-3.5 px-3 whitespace-nowrap">Unit</th>
+                      <th className="py-3.5 px-3 min-w-[260px] whitespace-nowrap">Akun COA Pos Transaksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className={TABLE_TBODY_CLASS}>
                     {parsedRows.map((r, idx) => {
                       const primaryGroup = r.type === 'in' ? 'pendapatan' : 'beban';
                       const unitPrimary = nonCashCoaOptions.filter(
@@ -711,30 +716,30 @@ export const ImportBankStatementModal: React.FC<ImportBankStatementModalProps> =
                       const unitShort = UNITS_DATA.find((u) => u.id === r.unit)?.shortName || r.unit;
 
                       return (
-                        <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 align-top">
-                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <tr key={idx} className={getAlternatingRowClass(idx, 'align-top')}>
+                          <td className="py-2.5 px-3 font-mono font-bold tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                             {r.date}
                           </td>
                           <td className="py-2.5 px-3 max-w-xs">
-                            <div className="font-semibold text-slate-900 dark:text-white leading-snug">
+                            <div className="font-bold text-black dark:text-white leading-snug">
                               {r.description}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            <div className="text-[11px] font-medium text-black/80 dark:text-slate-400 mt-0.5">
                               {r.type === 'in' ? 'Dari:' : 'Kepada:'} {r.senderOrRecipient}
                             </div>
                           </td>
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             <span
-                              className={`font-mono font-bold ${
+                              className={`font-mono font-bold tabular-nums text-black ${
                                 r.type === 'in'
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
+                                  ? 'dark:text-emerald-400'
+                                  : 'dark:text-rose-400'
                               }`}
                             >
                               {r.type === 'in' ? '+' : '-'}
                               {formatRupiah(r.amount)}
                             </span>
-                            <div className="text-[10px] font-semibold text-slate-400 uppercase mt-0.5">
+                            <div className="text-[10px] font-bold text-black/75 dark:text-slate-400 uppercase mt-0.5">
                               {r.type === 'in' ? 'Kas Masuk' : 'Kas Keluar'}
                             </div>
                           </td>
@@ -742,7 +747,7 @@ export const ImportBankStatementModal: React.FC<ImportBankStatementModalProps> =
                             <select
                               value={r.unit}
                               onChange={(e) => handleRowUnitChange(idx, e.target.value as UnitType)}
-                              className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
+                              className="bg-white dark:bg-slate-800 border border-slate-400 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs font-bold text-black dark:text-slate-100 cursor-pointer"
                             >
                               {UNITS_DATA.map((u) => (
                                 <option key={u.id} value={u.id}>
@@ -755,7 +760,7 @@ export const ImportBankStatementModal: React.FC<ImportBankStatementModalProps> =
                             <select
                               value={r.coaCode}
                               onChange={(e) => handleRowCoaChange(idx, e.target.value)}
-                              className="w-full bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
+                              className="w-full bg-white dark:bg-slate-900 border border-emerald-500 dark:border-emerald-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-black dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
                             >
                               <optgroup label={`${r.type === 'in' ? '4 - Pendapatan' : '5 - Beban'} (${unitShort})`}>
                                 {unitPrimary.map((acc) => (
@@ -783,7 +788,7 @@ export const ImportBankStatementModal: React.FC<ImportBankStatementModalProps> =
                                 </optgroup>
                               )}
                             </select>
-                            <div className="text-[10px] font-mono text-slate-400 mt-1">
+                            <div className="text-[10px] font-mono font-medium text-black/80 dark:text-slate-400 mt-1">
                               Kas/Bank: {r.cashCoaCode || selectedCashCoaCode}
                             </div>
                           </td>

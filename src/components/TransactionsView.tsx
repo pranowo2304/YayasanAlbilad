@@ -13,9 +13,18 @@ import {
   X,
   Upload,
   Check,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { ImportBankStatementModal } from './ImportBankStatementModal';
+import {
+  TABLE_WRAPPER_CLASS,
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_EMPTY_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface TransactionsViewProps {
   transactions: Transaction[];
@@ -48,10 +57,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [endDate, setEndDate] = useState('');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingCoaRowId, setEditingCoaRowId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   useEffect(() => {
     setUnitFilter(selectedUnitFilter);
   }, [selectedUnitFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, typeFilter, unitFilter, sortBy, startDate, endDate, pageSize]);
 
   const activeCoaAccounts = useMemo(
     () => coaAccounts.filter((a) => a.status === 'Aktif').sort((a, b) => a.code.localeCompare(b.code)),
@@ -110,6 +125,29 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       if (sortBy === 'amount-desc') return b.amount - a.amount;
       return a.amount - b.amount;
     });
+
+  const filteredTotals = useMemo(() => {
+    let totalIn = 0;
+    let totalOut = 0;
+    for (const t of filteredTransactions) {
+      if (t.type === 'in') totalIn += t.amount;
+      else totalOut += t.amount;
+    }
+    return {
+      count: filteredTransactions.length,
+      totalIn,
+      totalOut,
+      net: totalIn - totalOut,
+    };
+  }, [filteredTransactions]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIndex = (safePage - 1) * pageSize;
+  const paginatedTransactions = filteredTransactions.slice(
+    pageStartIndex,
+    pageStartIndex + pageSize
+  );
 
   const handleInlineCoaChange = (trx: Transaction, newCoaCode: string) => {
     const matched = activeCoaAccounts.find((a) => a.code === newCoaCode);
@@ -306,12 +344,55 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
       </div>
 
+      {/* Filtered Subtotal Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3.5 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Jumlah Transaksi (Terfilter)
+          </div>
+          <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
+            {filteredTotals.count.toLocaleString('id-ID')}
+          </div>
+        </div>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3.5 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Subtotal Pemasukan
+          </div>
+          <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-1">
+            +{formatRupiah(filteredTotals.totalIn)}
+          </div>
+        </div>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3.5 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Subtotal Pengeluaran
+          </div>
+          <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400 mt-1">
+            -{formatRupiah(filteredTotals.totalOut)}
+          </div>
+        </div>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3.5 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Selisih Bersih (Netto)
+          </div>
+          <div
+            className={`text-lg sm:text-xl font-bold font-mono tabular-nums mt-1 ${
+              filteredTotals.net >= 0
+                ? 'text-blue-900 dark:text-blue-300'
+                : 'text-rose-700 dark:text-rose-400'
+            }`}
+          >
+            {filteredTotals.net >= 0 ? '+' : ''}
+            {formatRupiah(filteredTotals.net)}
+          </div>
+        </div>
+      </div>
+
       {/* Transactions Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-300 dark:border-slate-800 overflow-hidden">
+      <div className={TABLE_WRAPPER_CLASS}>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-blue-900 dark:bg-slate-800/90 border-b-2 border-blue-950 dark:border-slate-700 divide-x divide-blue-800/70 dark:divide-slate-700/60 text-xs font-extrabold text-white dark:text-slate-200 uppercase tracking-wider">
+              <tr className={TABLE_THEAD_ROW_CLASS}>
                 <th className="py-4 px-4 whitespace-nowrap">Tanggal & No</th>
                 <th className="py-4 px-4 whitespace-nowrap">Unit</th>
                 <th className="py-4 px-4 whitespace-nowrap">Akun COA (Pos & Kas)</th>
@@ -321,11 +402,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <th className="py-4 px-4 text-center whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-300 dark:divide-slate-800 text-sm text-black dark:text-slate-100">
-              {filteredTransactions.map((trx, index) => {
+            <tbody className={`${TABLE_TBODY_CLASS} text-sm`}>
+              {paginatedTransactions.map((trx, index) => {
                 const unitInfo = UNITS_DATA.find((u) => u.id === trx.unit);
                 const isIn = trx.type === 'in';
-                const isBlueRow = index % 2 === 0;
                 const catAcc = resolvedCoaEngine.getCategoryAccount(
                   trx.unit,
                   trx.type,
@@ -350,11 +430,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 return (
                   <tr
                     key={trx.id}
-                    className={`${
-                      isBlueRow
-                        ? 'bg-blue-200/80 hover:bg-blue-200 dark:bg-slate-900 dark:hover:bg-slate-800/60'
-                        : 'bg-gray-200/90 hover:bg-gray-300/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/70'
-                    } text-black dark:text-slate-100 divide-x divide-slate-300/80 dark:divide-slate-800/80 transition group align-top`}
+                    className={getAlternatingRowClass(index, 'group align-top')}
                   >
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="font-bold text-black dark:text-slate-100 tabular-nums">{trx.date}</div>
@@ -506,7 +582,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 );
               })}
               {filteredTransactions.length === 0 && (
-                <tr className="bg-blue-100/60 dark:bg-slate-900">
+                <tr className={TABLE_EMPTY_ROW_CLASS}>
                   <td colSpan={7} className="py-12 text-center text-black dark:text-slate-400">
                     <p className="text-base font-semibold">Tidak ada transaksi yang ditemukan.</p>
                     <p className="text-xs mt-1 text-black/80 dark:text-slate-400">
@@ -518,6 +594,61 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Footer */}
+        {filteredTransactions.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3.5 bg-slate-100 dark:bg-slate-900 border-t border-slate-300 dark:border-slate-800 text-xs sm:text-sm">
+            <div className="flex items-center space-x-3 text-slate-700 dark:text-slate-300">
+              <span className="tabular-nums">
+                Menampilkan{' '}
+                <strong className="text-slate-950 dark:text-white">
+                  {pageStartIndex + 1}–
+                  {Math.min(pageStartIndex + pageSize, filteredTransactions.length)}
+                </strong>{' '}
+                dari{' '}
+                <strong className="text-slate-950 dark:text-white">
+                  {filteredTransactions.length}
+                </strong>{' '}
+                transaksi
+              </span>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer"
+                title="Jumlah baris per halaman"
+              >
+                <option value={10}>10 / hal</option>
+                <option value={25}>25 / hal</option>
+                <option value={50}>50 / hal</option>
+                <option value={100}>100 / hal</option>
+              </select>
+            </div>
+
+            <div className="flex items-center space-x-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold text-xs hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Sebelumnya</span>
+              </button>
+              <span className="px-3 py-1.5 rounded-lg bg-blue-900 dark:bg-slate-800 text-white dark:text-slate-100 font-mono font-bold text-xs tabular-nums">
+                {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold text-xs hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+              >
+                <span>Berikutnya</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <ImportBankStatementModal

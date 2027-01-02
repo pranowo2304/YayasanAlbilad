@@ -26,6 +26,12 @@ import {
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_TFOOT_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface AssetsViewProps {
   assets: FixedAsset[];
@@ -1055,19 +1061,19 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  <th className="py-3 px-4">Kode & Nama Aset</th>
-                  <th className="py-3 px-4">Unit & Kategori</th>
-                  <th className="py-3 px-4">Perolehan & Umur</th>
-                  <th className="py-3 px-4 text-right">Nilai Perolehan</th>
-                  <th className="py-3 px-4 text-right">Akum. Depresiasi</th>
-                  <th className="py-3 px-4 text-right">Nilai Sekarang</th>
-                  <th className="py-3 px-4">Kondisi</th>
-                  <th className="py-3 px-4 text-center">Aksi</th>
+                <tr className={TABLE_THEAD_ROW_CLASS}>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Kode & Nama Aset</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Unit & Kategori</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Perolehan & Umur</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Nilai Perolehan</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Akum. Depresiasi</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Nilai Sekarang</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Kondisi</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredAssets.map(({ asset, valuation, unitInfo }) => {
+              <tbody className={TABLE_TBODY_CLASS}>
+                {filteredAssets.map(({ asset, valuation, unitInfo }, index) => {
                   const isSelected = selectedScheduleAssetId === asset.id;
                   const remainingValuePct =
                     valuation.acquisitionCost > 0
@@ -1076,17 +1082,17 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                   return (
                     <tr
                       key={asset.id}
-                      className={`transition align-top ${
+                      className={
                         isSelected
-                          ? 'bg-emerald-50/60 dark:bg-emerald-950/30'
-                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
-                      }`}
+                          ? 'bg-amber-200/80 dark:bg-emerald-950/30 text-black dark:text-slate-100 divide-x divide-slate-300/80 dark:divide-slate-800/80 transition align-top'
+                          : getAlternatingRowClass(index, 'align-top')
+                      }
                     >
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900 dark:text-white">
+                        <div className="font-bold text-black dark:text-white">
                           {asset.name}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="text-xs font-medium text-black/80 dark:text-slate-400 mt-0.5">
                           <span className="font-mono">{asset.assetCode}</span>
                           {asset.coaCode && (
                             <>
@@ -1097,22 +1103,22 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                           {asset.location !== '-' && ` · ${asset.location}`}
                         </div>
                         {asset.custodian !== '-' && (
-                          <div className="text-xs text-slate-400">PIC: {asset.custodian}</div>
+                          <div className="text-xs font-medium text-black/75 dark:text-slate-400">PIC: {asset.custodian}</div>
                         )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="font-medium text-slate-800 dark:text-slate-100 text-xs">
+                        <div className="font-bold text-black dark:text-slate-100 text-xs">
                           {unitInfo?.shortName || asset.unit}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <div className="text-xs font-medium text-black/80 dark:text-slate-400">
                           {asset.category}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs">
-                        <div className="font-mono tabular-nums text-slate-800 dark:text-slate-100">
+                        <div className="font-mono font-bold tabular-nums text-black dark:text-slate-100">
                           {asset.acquisitionDate}
                         </div>
-                        <div className="text-slate-500 dark:text-slate-400">
+                        <div className="font-medium text-black/85 dark:text-slate-400">
                           {asset.depreciationMethod === 'none'
                             ? 'Tidak disusutkan'
                             : `${asset.usefulLifeYears} thn · ${
@@ -1121,39 +1127,39 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                                   : 'Saldo Menurun'
                               }`}
                         </div>
-                        <div className="text-slate-400 font-mono tabular-nums">
+                        <div className="text-black/75 dark:text-slate-400 font-mono tabular-nums">
                           Terpakai {valuation.elapsedMonths} bln
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                        <div className="font-semibold text-slate-900 dark:text-white">
+                        <div className="font-bold text-black dark:text-white">
                           {formatRupiah(valuation.acquisitionCost)}
                         </div>
                         {valuation.salvageValue > 0 && (
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] font-medium text-black/75 dark:text-slate-400">
                             Residu: {formatRupiah(valuation.salvageValue)}
                           </div>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                        <div className="font-semibold text-rose-600 dark:text-rose-400">
+                        <div className="font-bold text-black dark:text-rose-400">
                           {valuation.accumulatedDepreciation > 0 ? '-' : ''}
                           {formatRupiah(valuation.accumulatedDepreciation)}
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] font-medium text-black/75 dark:text-slate-400">
                           {formatRupiah(valuation.monthlyDepreciation)}/bln
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                        <div className="font-bold text-emerald-700 dark:text-emerald-400">
+                        <div className="font-bold text-black dark:text-emerald-400">
                           {formatRupiah(valuation.currentBookValue)}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-[11px] font-medium text-black/80 dark:text-slate-400">
                           {remainingValuePct.toFixed(1)}% · {valuation.statusLabel}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs font-semibold">
-                        <span className={getConditionTextColor(asset.condition)}>
+                      <td className="py-3.5 px-4 whitespace-nowrap text-xs font-bold">
+                        <span className="inline-flex px-2 py-0.5 rounded bg-white/80 dark:bg-slate-800 border border-black/20 dark:border-slate-700 text-black dark:text-slate-100">
                           {asset.condition}
                         </span>
                       </td>
@@ -1166,8 +1172,8 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                             }
                             className={`p-1.5 rounded-lg transition cursor-pointer ${
                               isSelected
-                                ? 'bg-emerald-700 text-white'
-                                : 'text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50'
+                                ? 'bg-blue-900 text-white'
+                                : 'text-black dark:text-slate-300 hover:text-emerald-900 hover:bg-white/75 dark:hover:text-emerald-400 dark:hover:bg-emerald-950/50'
                             }`}
                             title="Lihat Jadwal Penyusutan Tahunan"
                           >
@@ -1176,7 +1182,7 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openEditForm(asset)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-amber-800 hover:bg-white/75 dark:hover:text-amber-400 dark:hover:bg-amber-950/50 transition cursor-pointer"
                             title="Edit Aset"
                           >
                             <Edit3 className="w-4 h-4" />
@@ -1191,7 +1197,7 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                                 onDeleteAsset(asset.id);
                               }
                             }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-black dark:text-slate-300 hover:text-rose-700 hover:bg-white/75 dark:hover:text-rose-400 dark:hover:bg-rose-950/50 transition cursor-pointer"
                             title="Hapus Aset"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1203,20 +1209,20 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-slate-50 dark:bg-slate-800/80 border-t-2 border-slate-200 dark:border-slate-700 font-bold text-sm">
-                  <td colSpan={3} className="py-3.5 px-4 text-slate-900 dark:text-white">
+                <tr className={`${TABLE_TFOOT_ROW_CLASS} text-sm`}>
+                  <td colSpan={3} className="py-3.5 px-4">
                     Total ({filteredAssets.length} Aset)
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                     {formatRupiah(totals.totalCost)}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-amber-200 dark:text-rose-400 whitespace-nowrap">
                     -{formatRupiah(totals.totalAccDep)}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-amber-300 dark:text-emerald-400 whitespace-nowrap">
                     {formatRupiah(totals.totalBookValue)}
                   </td>
-                  <td colSpan={2} className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan={2} className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-blue-100 dark:text-slate-300">
                     {formatRupiah(totals.totalMonthlyDep)}/bln
                   </td>
                 </tr>
@@ -1256,37 +1262,37 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
               Aset ini berstatus <strong>{selectedScheduleEntry.valuation.statusLabel}</strong> sehingga tidak memiliki jadwal beban penyusutan tahunan.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    <th className="py-2.5 pr-3">Tahun Ke</th>
-                    <th className="py-2.5 px-3">Kalender</th>
-                    <th className="py-2.5 px-3 text-right">Nilai Buku Awal</th>
-                    <th className="py-2.5 px-3 text-right">Beban Penyusutan</th>
-                    <th className="py-2.5 px-3 text-right">Akumulasi Penyusutan</th>
-                    <th className="py-2.5 pl-3 text-right">Nilai Buku Akhir</th>
+                  <tr className={TABLE_THEAD_ROW_CLASS}>
+                    <th className="py-3 px-3 whitespace-nowrap">Tahun Ke</th>
+                    <th className="py-3 px-3 whitespace-nowrap">Kalender</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Nilai Buku Awal</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Beban Penyusutan</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Akumulasi Penyusutan</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Nilai Buku Akhir</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono tabular-nums text-xs sm:text-sm">
-                  {selectedScheduleEntry.valuation.schedule.map((row) => (
-                    <tr key={row.yearIndex} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 pr-3 text-slate-700 dark:text-slate-300">
+                <tbody className={`${TABLE_TBODY_CLASS} font-mono tabular-nums text-xs sm:text-sm`}>
+                  {selectedScheduleEntry.valuation.schedule.map((row, index) => (
+                    <tr key={row.yearIndex} className={getAlternatingRowClass(index)}>
+                      <td className="py-2.5 px-3 font-bold text-black dark:text-slate-300">
                         Tahun {row.yearIndex}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
+                      <td className="py-2.5 px-3 font-semibold text-black dark:text-slate-400">
                         {row.calendarYear}
                       </td>
-                      <td className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-3 text-right font-medium text-black dark:text-slate-300">
                         {formatRupiah(row.openingBookValue)}
                       </td>
-                      <td className="py-2.5 px-3 text-right text-rose-600 dark:text-rose-400">
+                      <td className="py-2.5 px-3 text-right font-bold text-black dark:text-rose-400">
                         -{formatRupiah(row.depreciationExpense)}
                       </td>
-                      <td className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-3 text-right font-medium text-black dark:text-slate-300">
                         {formatRupiah(row.accumulatedDepreciation)}
                       </td>
-                      <td className="py-2.5 pl-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">
+                      <td className="py-2.5 px-3 text-right font-bold text-black dark:text-emerald-400">
                         {formatRupiah(row.endingBookValue)}
                       </td>
                     </tr>
@@ -1310,32 +1316,32 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                 Perbandingan nilai perolehan dan nilai buku sekarang tiap lembaga
               </p>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    <th className="py-2 pr-2">Unit</th>
-                    <th className="py-2 px-2 text-right">Perolehan</th>
-                    <th className="py-2 px-2 text-right">Depresiasi</th>
-                    <th className="py-2 pl-2 text-right">Nilai Sekarang</th>
+                  <tr className={TABLE_THEAD_ROW_CLASS}>
+                    <th className="py-3 px-3 whitespace-nowrap">Unit</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Perolehan</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Depresiasi</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Nilai Sekarang</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {unitBreakdown.map((u) => (
-                    <tr key={u.unit.id}>
-                      <td className="py-2.5 pr-2">
-                        <div className="font-semibold text-slate-900 dark:text-white">
+                <tbody className={TABLE_TBODY_CLASS}>
+                  {unitBreakdown.map((u, index) => (
+                    <tr key={u.unit.id} className={getAlternatingRowClass(index)}>
+                      <td className="py-2.5 px-3">
+                        <div className="font-bold text-black dark:text-white">
                           {u.unit.shortName}
                         </div>
-                        <div className="text-[11px] text-slate-400 font-mono">{u.count} aset</div>
+                        <div className="text-[11px] font-medium text-black/80 dark:text-slate-400 font-mono">{u.count} aset</div>
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium text-black dark:text-slate-300 whitespace-nowrap">
                         {formatRupiah(u.cost)}
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-black dark:text-rose-400 whitespace-nowrap">
                         -{formatRupiah(u.accDep)}
                       </td>
-                      <td className="py-2.5 pl-2 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-black dark:text-emerald-400 whitespace-nowrap">
                         {formatRupiah(u.bookValue)}
                       </td>
                     </tr>
@@ -1354,32 +1360,32 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                 Sebaran nilai buku berdasarkan klasifikasi aset tetap
               </p>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    <th className="py-2 pr-2">Kategori</th>
-                    <th className="py-2 px-2 text-right">Perolehan</th>
-                    <th className="py-2 px-2 text-right">Depresiasi</th>
-                    <th className="py-2 pl-2 text-right">Nilai Sekarang</th>
+                  <tr className={TABLE_THEAD_ROW_CLASS}>
+                    <th className="py-3 px-3 whitespace-nowrap">Kategori</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Perolehan</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Depresiasi</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Nilai Sekarang</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {categoryBreakdown.map((c) => (
-                    <tr key={c.category}>
-                      <td className="py-2.5 pr-2">
-                        <div className="font-semibold text-slate-900 dark:text-white">
+                <tbody className={TABLE_TBODY_CLASS}>
+                  {categoryBreakdown.map((c, index) => (
+                    <tr key={c.category} className={getAlternatingRowClass(index)}>
+                      <td className="py-2.5 px-3">
+                        <div className="font-bold text-black dark:text-white">
                           {c.category}
                         </div>
-                        <div className="text-[11px] text-slate-400 font-mono">{c.count} aset</div>
+                        <div className="text-[11px] font-medium text-black/80 dark:text-slate-400 font-mono">{c.count} aset</div>
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium text-black dark:text-slate-300 whitespace-nowrap">
                         {formatRupiah(c.cost)}
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-black dark:text-rose-400 whitespace-nowrap">
                         -{formatRupiah(c.accDep)}
                       </td>
-                      <td className="py-2.5 pl-2 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-black dark:text-emerald-400 whitespace-nowrap">
                         {formatRupiah(c.bookValue)}
                       </td>
                     </tr>

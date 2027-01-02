@@ -25,6 +25,13 @@ import {
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  TABLE_TFOOT_ROW_CLASS,
+  TABLE_EMPTY_ROW_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface GeneralLedgerViewProps {
   transactions: Transaction[];
@@ -917,26 +924,26 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                        <th className="py-3 px-4">Tanggal & Ref</th>
-                        <th className="py-3 px-4">Uraian & Akun Lawan</th>
-                        <th className="py-3 px-4 text-right">Debit</th>
-                        <th className="py-3 px-4 text-right">Kredit</th>
-                        <th className="py-3 px-4 text-right">Saldo Berjalan</th>
+                      <tr className={TABLE_THEAD_ROW_CLASS}>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Tanggal & Ref</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Uraian & Akun Lawan</th>
+                        <th className="py-3.5 px-4 text-right whitespace-nowrap">Debit</th>
+                        <th className="py-3.5 px-4 text-right whitespace-nowrap">Kredit</th>
+                        <th className="py-3.5 px-4 text-right whitespace-nowrap">Saldo Berjalan</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className={TABLE_TBODY_CLASS}>
                       {/* Opening Balance Row */}
-                      <tr className="bg-amber-50/60 dark:bg-amber-950/20 font-semibold">
-                        <td className="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">
+                      <tr className="bg-amber-200/75 dark:bg-amber-950/30 font-bold text-black dark:text-slate-100 divide-x divide-slate-300/80 dark:divide-slate-800/80">
+                        <td className="py-3 px-4 font-mono text-xs text-black dark:text-slate-300">
                           {startDate || 'Awal'}
                         </td>
-                        <td className="py-3 px-4 text-slate-800 dark:text-slate-200">
+                        <td className="py-3 px-4 text-black dark:text-slate-200">
                           Saldo Awal Periode
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-slate-400">-</td>
-                        <td className="py-3 px-4 text-right font-mono text-slate-400">-</td>
-                        <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
+                        <td className="py-3 px-4 text-right font-mono text-black/70 dark:text-slate-400">-</td>
+                        <td className="py-3 px-4 text-right font-mono text-black/70 dark:text-slate-400">-</td>
+                        <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-white">
                           {formatBalanceLabel(
                             activeAccountSummary.openingBalance,
                             activeAccountSummary.account.normalBalance
@@ -944,42 +951,42 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                         </td>
                       </tr>
 
-                      {filteredLedgerRows.map((row) => {
+                      {filteredLedgerRows.map((row, index) => {
                         const unitInfo = UNITS_DATA.find((u) => u.id === row.transaction.unit);
                         return (
                           <tr
                             key={row.id}
                             onClick={() => onSelectTransaction(row.transaction)}
-                            className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
+                            className={getAlternatingRowClass(index, 'cursor-pointer')}
                             title="Klik untuk melihat kwitansi transaksi"
                           >
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <div className="font-semibold text-slate-800 dark:text-slate-100">{row.date}</div>
-                              <div className="text-[11px] font-mono text-slate-400 flex items-center space-x-1">
+                              <div className="font-bold text-black dark:text-slate-100 tabular-nums">{row.date}</div>
+                              <div className="text-[11px] font-mono font-medium text-black/80 dark:text-slate-400 flex items-center space-x-1">
                                 <Receipt className="w-3 h-3" />
                                 <span>{row.ref}</span>
                               </div>
                             </td>
                             <td className="py-3 px-4">
-                              <div className="font-medium text-slate-800 dark:text-slate-100">{row.description}</div>
+                              <div className="font-bold text-black dark:text-slate-100">{row.description}</div>
                               <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                <span className="text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] font-mono font-semibold bg-white/80 dark:bg-slate-800 text-black dark:text-slate-300 border border-black/20 dark:border-slate-700 px-1.5 py-0.5 rounded">
                                   Lawan: {row.contraAccountCode} {row.contraAccountName}
                                 </span>
                                 {unitInfo && (
-                                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${unitInfo.badgeColor}`}>
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700">
                                     {unitInfo.shortName}
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                            <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-emerald-400 whitespace-nowrap">
                               {row.debit > 0 ? formatRupiah(row.debit) : '-'}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                            <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-rose-400 whitespace-nowrap">
                               {row.credit > 0 ? formatRupiah(row.credit) : '-'}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                            <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-white whitespace-nowrap">
                               {formatBalanceLabel(
                                 row.runningBalance,
                                 activeAccountSummary.account.normalBalance
@@ -990,25 +997,25 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                       })}
 
                       {filteredLedgerRows.length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="py-10 text-center text-slate-400 text-xs">
+                        <tr className={TABLE_EMPTY_ROW_CLASS}>
+                          <td colSpan={5} className="py-10 text-center font-medium text-xs">
                             Belum ada mutasi transaksi pada akun ini untuk periode yang dipilih.
                           </td>
                         </tr>
                       )}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-slate-100 dark:bg-slate-800/80 border-t-2 border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                      <tr className={TABLE_TFOOT_ROW_CLASS}>
                         <td colSpan={2} className="py-3.5 px-4 text-xs uppercase tracking-wider">
                           Total Mutasi & Saldo Akhir
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums text-amber-300 dark:text-emerald-400">
                           {formatRupiah(activeAccountSummary.periodDebit)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400">
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums text-amber-200 dark:text-rose-400">
                           {formatRupiah(activeAccountSummary.periodCredit)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono">
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums">
                           {formatBalanceLabel(
                             activeAccountSummary.endingBalance,
                             activeAccountSummary.account.normalBalance
@@ -1049,72 +1056,70 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-4">Tanggal & No. Bukti</th>
-                  <th className="py-3 px-4">Kode Akun</th>
-                  <th className="py-3 px-4">Akun & Uraian</th>
-                  <th className="py-3 px-4 text-right">Debit</th>
-                  <th className="py-3 px-4 text-right">Kredit</th>
+                <tr className={TABLE_THEAD_ROW_CLASS}>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Tanggal & No. Bukti</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Kode Akun</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Akun & Uraian</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Debit</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Kredit</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {periodJournalPostings.map((p) => {
+              <tbody className={TABLE_TBODY_CLASS}>
+                {periodJournalPostings.map((p, index) => {
                   const isCreditLine = p.credit > 0;
                   return (
                     <tr
                       key={p.id}
                       onClick={() => onSelectTransaction(p.transaction)}
-                      className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer ${
-                        isCreditLine ? 'bg-slate-50/40 dark:bg-slate-900/40' : ''
-                      }`}
+                      className={getAlternatingRowClass(index, 'cursor-pointer')}
                     >
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         {!isCreditLine ? (
                           <>
-                            <div className="font-semibold text-slate-800 dark:text-slate-100">{p.date}</div>
-                            <div className="text-[11px] font-mono text-slate-400">{p.ref}</div>
+                            <div className="font-bold text-black dark:text-slate-100 tabular-nums">{p.date}</div>
+                            <div className="text-[11px] font-mono font-medium text-black/80 dark:text-slate-400">{p.ref}</div>
                           </>
                         ) : (
-                          <span className="text-[11px] text-slate-300 dark:text-slate-700 font-mono">↳</span>
+                          <span className="text-[11px] text-black/60 dark:text-slate-500 font-mono">↳</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                      <td className="py-2.5 px-4 font-mono text-xs font-bold text-black dark:text-emerald-400 whitespace-nowrap">
                         {p.accountCode}
                       </td>
                       <td className="py-2.5 px-4">
-                        <div className={`font-semibold text-slate-800 dark:text-slate-100 ${isCreditLine ? 'pl-6' : ''}`}>
+                        <div className={`font-bold text-black dark:text-slate-100 ${isCreditLine ? 'pl-6' : ''}`}>
                           {p.accountName}
                         </div>
                         {!isCreditLine && (
-                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{p.description}</div>
+                          <div className="text-xs font-medium text-black/85 dark:text-slate-400 mt-0.5">{p.description}</div>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-emerald-400 whitespace-nowrap">
                         {p.debit > 0 ? formatRupiah(p.debit) : '-'}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-rose-400 whitespace-nowrap">
                         {p.credit > 0 ? formatRupiah(p.credit) : '-'}
                       </td>
                     </tr>
                   );
                 })}
                 {periodJournalPostings.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400 text-sm">
+                  <tr className={TABLE_EMPTY_ROW_CLASS}>
+                    <td colSpan={5} className="py-12 text-center font-medium text-sm">
                       Belum ada entri jurnal pada periode ini.
                     </td>
                   </tr>
                 )}
               </tbody>
               <tfoot>
-                <tr className="bg-slate-100 dark:bg-slate-800/80 border-t-2 border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                <tr className={TABLE_TFOOT_ROW_CLASS}>
                   <td colSpan={3} className="py-3.5 px-4 text-xs uppercase tracking-wider">
                     Total Jurnal Umum
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-amber-300 dark:text-emerald-400">
                     {formatRupiah(totals.journalDebit)}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-amber-200 dark:text-rose-400">
                     {formatRupiah(totals.journalCredit)}
                   </td>
                 </tr>
@@ -1145,74 +1150,74 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-4">Kode</th>
-                  <th className="py-3 px-4">Nama Akun</th>
-                  <th className="py-3 px-4">Klasifikasi</th>
-                  <th className="py-3 px-4 text-right">Mutasi Debit</th>
-                  <th className="py-3 px-4 text-right">Mutasi Kredit</th>
-                  <th className="py-3 px-4 text-right">Saldo Akhir (D)</th>
-                  <th className="py-3 px-4 text-right">Saldo Akhir (K)</th>
+                <tr className={TABLE_THEAD_ROW_CLASS}>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Kode</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Nama Akun</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Klasifikasi</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Mutasi Debit</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Mutasi Kredit</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Saldo Akhir (D)</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Saldo Akhir (K)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {trialBalanceRows.map((row) => (
+              <tbody className={TABLE_TBODY_CLASS}>
+                {trialBalanceRows.map((row, index) => (
                   <tr
                     key={row.account.code}
                     onClick={() => {
                       setSelectedAccountCode(row.account.code);
                       setActiveSubTab('ledger');
                     }}
-                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
+                    className={getAlternatingRowClass(index, 'cursor-pointer')}
                   >
-                    <td className="py-3 px-4 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    <td className="py-3 px-4 font-mono text-xs font-bold text-black dark:text-emerald-400 whitespace-nowrap">
                       {row.account.code}
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">
+                    <td className="py-3 px-4 font-bold text-black dark:text-slate-100">
                       {row.account.name}
                     </td>
-                    <td className="py-3 px-4">
-                      <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${groupBadgeStyle[row.account.group]}`}>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white/80 text-black border border-black/20 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
                         {groupLabel[row.account.group]}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono font-medium tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                       {row.periodDebit > 0 ? formatRupiah(row.periodDebit) : '-'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono font-medium tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                       {row.periodCredit > 0 ? formatRupiah(row.periodCredit) : '-'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-emerald-400 whitespace-nowrap">
                       {row.debitEnding > 0 ? formatRupiah(row.debitEnding) : '-'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-black dark:text-white whitespace-nowrap">
                       {row.creditEnding > 0 ? formatRupiah(row.creditEnding) : '-'}
                     </td>
                   </tr>
                 ))}
                 {trialBalanceRows.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-400 text-sm">
+                  <tr className={TABLE_EMPTY_ROW_CLASS}>
+                    <td colSpan={7} className="py-12 text-center font-medium text-sm">
                       Belum ada transaksi untuk membentuk Neraca Saldo.
                     </td>
                   </tr>
                 )}
               </tbody>
               <tfoot>
-                <tr className="bg-slate-100 dark:bg-slate-800/80 border-t-2 border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                <tr className={TABLE_TFOOT_ROW_CLASS}>
                   <td colSpan={3} className="py-3.5 px-4 text-xs uppercase tracking-wider">
                     Total Neraca Saldo
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums">
                     {formatRupiah(trialBalanceRows.reduce((s, r) => s + r.periodDebit, 0))}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums">
                     {formatRupiah(trialBalanceRows.reduce((s, r) => s + r.periodCredit, 0))}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-amber-300 dark:text-emerald-400">
                     {formatRupiah(totals.tbDebit)}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono">
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums">
                     {formatRupiah(totals.tbCredit)}
                   </td>
                 </tr>

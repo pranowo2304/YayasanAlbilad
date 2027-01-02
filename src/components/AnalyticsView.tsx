@@ -41,6 +41,11 @@ import {
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  TABLE_THEAD_ROW_CLASS,
+  TABLE_TBODY_CLASS,
+  getAlternatingRowClass,
+} from '../utils/tableTheme';
 
 interface AnalyticsViewProps {
   transactions: Transaction[];
@@ -1080,20 +1085,20 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   Klik baris unit untuk memfokuskan seluruh analisa ke unit tersebut
                 </p>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <th className="py-2.5 pr-3">Unit Lembaga</th>
-                      <th className="py-2.5 px-3 text-right">Pemasukan</th>
-                      <th className="py-2.5 px-3 text-right">Pengeluaran</th>
-                      <th className="py-2.5 px-3 text-right">Surplus / Defisit</th>
-                      <th className="py-2.5 px-3 text-right">Kontribusi</th>
-                      <th className="py-2.5 pl-3 text-right">Status</th>
+                    <tr className={TABLE_THEAD_ROW_CLASS}>
+                      <th className="py-3 px-4">Unit Lembaga</th>
+                      <th className="py-3 px-3 text-right">Pemasukan</th>
+                      <th className="py-3 px-3 text-right">Pengeluaran</th>
+                      <th className="py-3 px-3 text-right">Surplus / Defisit</th>
+                      <th className="py-3 px-3 text-right">Kontribusi</th>
+                      <th className="py-3 px-4 text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {unitPerformance.map((row) => {
+                  <tbody className={TABLE_TBODY_CLASS}>
+                    {unitPerformance.map((row, index) => {
                       const isSelected = unitFilter === row.unit.id;
                       return (
                         <tr
@@ -1101,48 +1106,48 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                           onClick={() =>
                             setUnitFilter(isSelected ? 'all' : row.unit.id)
                           }
-                          className={`cursor-pointer transition ${
+                          className={
                             isSelected
-                              ? 'bg-emerald-50/70 dark:bg-emerald-950/40'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                          }`}
+                              ? 'bg-amber-200/80 dark:bg-emerald-950/40 text-black dark:text-slate-100 divide-x divide-slate-300/80 dark:divide-slate-800/80 cursor-pointer transition'
+                              : getAlternatingRowClass(index, 'cursor-pointer')
+                          }
                         >
-                          <td className="py-3 pr-3">
-                            <div className="font-semibold text-slate-900 dark:text-white">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-black dark:text-white">
                               {row.unit.name}
                             </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                            <div className="text-xs text-black/80 dark:text-slate-400 font-mono tabular-nums">
                               {row.count} transaksi · Rasio biaya {formatPct(row.ratioPct)}
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                          <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-black dark:text-emerald-400 whitespace-nowrap">
                             {formatRupiah(row.income)}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                          <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-black dark:text-rose-400 whitespace-nowrap">
                             {formatRupiah(row.expense)}
                           </td>
                           <td
-                            className={`py-3 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                            className={`py-3 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
                               row.net >= 0
-                                ? 'text-slate-900 dark:text-white'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-black dark:text-white'
+                                : 'text-black dark:text-rose-400'
                             }`}
                           >
                             {row.net >= 0 ? '+' : ''}
                             {formatRupiah(row.net)}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                          <td className="py-3 px-3 text-right font-mono tabular-nums text-black dark:text-slate-300">
                             {formatPct(row.sharePct)}
                           </td>
-                          <td className="py-3 pl-3 text-right text-xs font-semibold whitespace-nowrap">
+                          <td className="py-3 px-4 text-right text-xs font-semibold whitespace-nowrap">
                             <span
-                              className={
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md border ${
                                 row.status === 'Surplus'
-                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  ? 'bg-white/80 text-black border-black/20 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800'
                                   : row.status === 'Defisit'
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : 'text-slate-500 dark:text-slate-400'
-                              }
+                                    ? 'bg-white/80 text-black border-black/20 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800'
+                                    : 'bg-white/70 text-black border-black/15 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                              }`}
                             >
                               {row.status}
                             </span>
@@ -1321,56 +1326,56 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          <th className="py-2.5 pr-3">Pos Anggaran</th>
-                          <th className="py-2.5 px-3">Unit / Periode</th>
-                          <th className="py-2.5 px-3 text-right">Pagu RAB</th>
-                          <th className="py-2.5 px-3 text-right">Realisasi</th>
-                          <th className="py-2.5 px-3 text-right">Selisih</th>
-                          <th className="py-2.5 px-3 text-right">Serapan</th>
-                          <th className="py-2.5 pl-3 text-right">Status</th>
+                        <tr className={TABLE_THEAD_ROW_CLASS}>
+                          <th className="py-3 px-4">Pos Anggaran</th>
+                          <th className="py-3 px-3">Unit / Periode</th>
+                          <th className="py-3 px-3 text-right">Pagu RAB</th>
+                          <th className="py-3 px-3 text-right">Realisasi</th>
+                          <th className="py-3 px-3 text-right">Selisih</th>
+                          <th className="py-3 px-3 text-right">Serapan</th>
+                          <th className="py-3 px-4 text-right">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {rabAnalysis.rows.map((r) => (
-                          <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                            <td className="py-3 pr-3 font-semibold text-slate-900 dark:text-white">
+                      <tbody className={TABLE_TBODY_CLASS}>
+                        {rabAnalysis.rows.map((r, index) => (
+                          <tr key={r.id} className={getAlternatingRowClass(index)}>
+                            <td className="py-3 px-4 font-semibold text-black dark:text-white">
                               {r.category}
                             </td>
-                            <td className="py-3 px-3 text-xs text-slate-500 dark:text-slate-400">
+                            <td className="py-3 px-3 text-xs text-black/85 dark:text-slate-400">
                               {r.unitName} · <span className="font-mono">{r.period}</span>
                             </td>
-                            <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            <td className="py-3 px-3 text-right font-mono tabular-nums text-black dark:text-slate-300 whitespace-nowrap">
                               {formatRupiah(r.allocated)}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-900 dark:text-white">
+                            <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-black dark:text-white whitespace-nowrap">
                               {formatRupiah(r.realized)}
                             </td>
                             <td
-                              className={`py-3 px-3 text-right font-mono tabular-nums ${
+                              className={`py-3 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
                                 r.variance >= 0
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
+                                  ? 'text-black dark:text-emerald-400'
+                                  : 'text-black dark:text-rose-400'
                               }`}
                             >
                               {r.variance >= 0 ? '+' : ''}
                               {formatRupiah(r.variance)}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold">
+                            <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-black dark:text-slate-100">
                               {formatPct(r.pct)}
                             </td>
-                            <td className="py-3 pl-3 text-right text-xs font-semibold whitespace-nowrap">
+                            <td className="py-3 px-4 text-right text-xs font-semibold whitespace-nowrap">
                               <span
-                                className={
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md border ${
                                   r.status === 'Melebihi RAB'
-                                    ? 'text-rose-600 dark:text-rose-400'
+                                    ? 'bg-white/80 text-black border-black/20 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800'
                                     : r.status === 'Mendekati Batas'
-                                      ? 'text-amber-600 dark:text-amber-400'
-                                      : 'text-emerald-700 dark:text-emerald-400'
-                                }
+                                      ? 'bg-white/80 text-black border-black/20 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800'
+                                      : 'bg-white/80 text-black border-black/20 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800'
+                                }`}
                               >
                                 {r.status}
                               </span>
@@ -1473,56 +1478,56 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             )}
 
             {detailTab === 'outliers' && (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-800">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <th className="py-2.5 pr-3">Tanggal</th>
-                      <th className="py-2.5 px-3">Unit & COA</th>
-                      <th className="py-2.5 px-3">Kategori & Uraian</th>
-                      <th className="py-2.5 px-3 text-right">Nominal</th>
-                      <th className="py-2.5 pl-3 text-right">Rasio vs Rata-rata</th>
+                    <tr className={TABLE_THEAD_ROW_CLASS}>
+                      <th className="py-3 px-4">Tanggal</th>
+                      <th className="py-3 px-3">Unit & COA</th>
+                      <th className="py-3 px-3">Kategori & Uraian</th>
+                      <th className="py-3 px-3 text-right">Nominal</th>
+                      <th className="py-3 px-4 text-right">Rasio vs Rata-rata</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {outlierTransactions.map((row) => (
-                      <tr key={row.trx.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-3 pr-3 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  <tbody className={TABLE_TBODY_CLASS}>
+                    {outlierTransactions.map((row, index) => (
+                      <tr key={row.trx.id} className={getAlternatingRowClass(index)}>
+                        <td className="py-3 px-4 font-mono tabular-nums text-xs font-medium text-black dark:text-slate-300 whitespace-nowrap">
                           {row.trx.date}
                         </td>
                         <td className="py-3 px-3 text-xs whitespace-nowrap">
-                          <span className="font-semibold text-slate-800 dark:text-slate-100">
+                          <span className="font-semibold text-black dark:text-slate-100">
                             {row.unitShort}
                           </span>
-                          <span className="text-slate-400 mx-1">·</span>
-                          <span className="font-mono text-slate-500 dark:text-slate-400">
+                          <span className="text-black/60 dark:text-slate-400 mx-1">·</span>
+                          <span className="font-mono text-black/85 dark:text-slate-400">
                             {row.coaCode}
                           </span>
                         </td>
                         <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-900 dark:text-white text-xs">
+                          <div className="font-semibold text-black dark:text-white text-xs">
                             {row.trx.category}
                           </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-sm">
+                          <div className="text-xs text-black/80 dark:text-slate-400 truncate max-w-sm">
                             {row.trx.description}
                           </div>
                         </td>
                         <td
-                          className={`py-3 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                          className={`py-3 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
                             row.trx.type === 'in'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-rose-600 dark:text-rose-400'
+                              ? 'text-black dark:text-emerald-400'
+                              : 'text-black dark:text-rose-400'
                           }`}
                         >
                           {row.trx.type === 'in' ? '+' : '-'}
                           {formatRupiah(row.trx.amount)}
                         </td>
-                        <td className="py-3 pl-3 text-right font-mono tabular-nums text-xs whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs whitespace-nowrap">
                           <span
                             className={
                               row.isStatisticalOutlier
-                                ? 'text-amber-600 dark:text-amber-400 font-semibold inline-flex items-center gap-1'
-                                : 'text-slate-600 dark:text-slate-400'
+                                ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 text-black border border-black/20 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800 font-semibold'
+                                : 'text-black dark:text-slate-400'
                             }
                           >
                             {row.isStatisticalOutlier && <AlertTriangle className="w-3.5 h-3.5" />}

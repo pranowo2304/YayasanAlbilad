@@ -1027,7 +1027,7 @@ export default function App() {
 
   return (
     <div className={`min-h-screen font-sans antialiased selection:bg-emerald-600 selection:text-white ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
-      {/* Navbar */}
+      {/* Collapsible Sidebar + Top Bar Workspace Shell */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -1050,10 +1050,7 @@ export default function App() {
         onSignIn={handleGoogleSignIn}
         onSignOut={handleGoogleSignOut}
         units={units}
-      />
-
-      {/* Main Content Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+      >
         {activeTab === 'dashboard' && (
           <Dashboard
             transactions={transactions}
@@ -1299,7 +1296,7 @@ export default function App() {
             onResetToSeed={handleResetToSeed}
           />
         )}
-      </main>
+      </Navbar>
 
       {/* Modals */}
       <ReceiptModal
