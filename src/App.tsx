@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserAccess, BankAccount, Branch, CoaAccount, FixedAsset } from './types';
+import { Transaction, Budget, Donor, ZiswafRecord, DonationEvent, AppNotification, UnitInfo, UnitType, UserRole, FoundationSettings, FoundationOfficial, FoundationDivision, SystemUser, UserAccess, BankAccount, Branch, CoaAccount, FixedAsset, JournalAdjustment, InterUnitLoan } from './types';
 import { UNITS_DATA, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_DONORS, INITIAL_NOTIFICATIONS, INITIAL_ZISWAF, INITIAL_DONATION_EVENTS, INITIAL_FOUNDATION_SETTINGS, INITIAL_OFFICIALS, INITIAL_DIVISIONS, INITIAL_USERS, INITIAL_BANK_ACCOUNTS, INITIAL_BRANCHES, INITIAL_ASSETS } from './data/seedData';
 import { INITIAL_COA_ACCOUNTS } from './data/coaData';
 import { Navbar } from './components/Navbar';
 import { Dashboard } from './components/Dashboard';
 import { TransactionsView } from './components/TransactionsView';
+import { AdjustmentView } from './components/AdjustmentView';
+import { InterUnitLoansView } from './components/InterUnitLoansView';
 import { UnitsView } from './components/UnitsView';
 import { BudgetView } from './components/BudgetView';
 import { ReportsView } from './components/ReportsView';
@@ -124,6 +126,16 @@ export default function App() {
   const [assets, setAssets] = useState<FixedAsset[]>(() => {
     const saved = localStorage.getItem('al_bilad_assets');
     return saved ? JSON.parse(saved) : INITIAL_ASSETS;
+  });
+
+  const [journalAdjustments, setJournalAdjustments] = useState<JournalAdjustment[]>(() => {
+    const saved = localStorage.getItem('al_bilad_journal_adjustments');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [interUnitLoans, setInterUnitLoans] = useState<InterUnitLoan[]>(() => {
+    const saved = localStorage.getItem('al_bilad_inter_unit_loans');
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [activeTab, setActiveTab] = useState<string>('public-portal');
@@ -251,6 +263,8 @@ export default function App() {
           cloudCoa,
           cloudUnits,
           cloudAssets,
+          cloudAdjustments,
+          cloudInterUnitLoans,
         ] = await Promise.all([
           fetchCollection<FoundationOfficial>('officials'),
           fetchCollection<FoundationDivision>('divisions'),
@@ -265,6 +279,8 @@ export default function App() {
           fetchCollection<CoaAccount>('chartOfAccounts'),
           fetchCollection<UnitInfo>('units'),
           fetchCollection<FixedAsset>('assets'),
+          fetchCollection<JournalAdjustment>('journalAdjustments'),
+          fetchCollection<InterUnitLoan>('interUnitLoans'),
         ]);
 
         if (!isMounted) return;
@@ -278,6 +294,8 @@ export default function App() {
         if (cloudCoa.length > 0) setCoaAccounts(cloudCoa);
         if (cloudUnits.length > 0) setUnits(mergeUnitsWithDefaults(cloudUnits));
         setAssets(cloudAssets);
+        setJournalAdjustments(cloudAdjustments);
+        setInterUnitLoans(cloudInterUnitLoans);
         setTransactions(cloudTrx);
         setDonationEvents(cloudEvents);
         setZiswafList(cloudZiswaf);
@@ -371,6 +389,14 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('al_bilad_assets', JSON.stringify(assets));
   }, [assets]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_journal_adjustments', JSON.stringify(journalAdjustments));
+  }, [journalAdjustments]);
+
+  useEffect(() => {
+    localStorage.setItem('al_bilad_inter_unit_loans', JSON.stringify(interUnitLoans));
+  }, [interUnitLoans]);
 
   useEffect(() => {
     localStorage.setItem('al_bilad_dark', darkMode ? 'true' : 'false');
@@ -653,7 +679,9 @@ export default function App() {
           ...ziswafList.map(z => deleteDocument('ziswafRecords', z.id)),
           ...donationEvents.map(e => deleteDocument('donationEvents', e.id)),
           ...donors.map(d => deleteDocument('donors', d.id)),
-          ...budgets.map(b => deleteDocument('budgetItems', b.id))
+          ...budgets.map(b => deleteDocument('budgetItems', b.id)),
+          ...journalAdjustments.map(a => deleteDocument('journalAdjustments', a.id)),
+          ...interUnitLoans.map(l => deleteDocument('interUnitLoans', l.id))
         ]);
       }
 
@@ -662,12 +690,16 @@ export default function App() {
       setDonationEvents([]);
       setDonors([]);
       setBudgets([]);
+      setJournalAdjustments([]);
+      setInterUnitLoans([]);
 
       localStorage.removeItem('al_bilad_transactions');
       localStorage.removeItem('al_bilad_ziswaf');
       localStorage.removeItem('al_bilad_donation_events');
       localStorage.removeItem('al_bilad_donors');
       localStorage.removeItem('al_bilad_budgets');
+      localStorage.removeItem('al_bilad_journal_adjustments');
+      localStorage.removeItem('al_bilad_inter_unit_loans');
 
       alert('Semua data transaksi di database berhasil dikosongkan.');
     } catch (e) {
@@ -803,6 +835,34 @@ export default function App() {
   const handleDeleteAsset = (id: string) => {
     setAssets((prev) => prev.filter((a) => a.id !== id));
     persistWrite(deleteDocument('assets', id));
+  };
+
+  const handleSaveAdjustment = (adj: JournalAdjustment) => {
+    setJournalAdjustments((prev) =>
+      prev.some((item) => item.id === adj.id)
+        ? prev.map((item) => (item.id === adj.id ? adj : item))
+        : [adj, ...prev]
+    );
+    persistWrite(saveDocument('journalAdjustments', adj));
+  };
+
+  const handleDeleteAdjustment = (id: string) => {
+    setJournalAdjustments((prev) => prev.filter((item) => item.id !== id));
+    persistWrite(deleteDocument('journalAdjustments', id));
+  };
+
+  const handleSaveInterUnitLoan = (loan: InterUnitLoan) => {
+    setInterUnitLoans((prev) =>
+      prev.some((item) => item.id === loan.id)
+        ? prev.map((item) => (item.id === loan.id ? loan : item))
+        : [loan, ...prev]
+    );
+    persistWrite(saveDocument('interUnitLoans', loan));
+  };
+
+  const handleDeleteInterUnitLoan = (id: string) => {
+    setInterUnitLoans((prev) => prev.filter((item) => item.id !== id));
+    persistWrite(deleteDocument('interUnitLoans', id));
   };
 
   const handleSyncAllCoaToFirestore = async (): Promise<{ ok: boolean; count: number; error?: string }> => {
@@ -1134,13 +1194,55 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'inter-unit-loans' && (
+          <InterUnitLoansView
+            loans={interUnitLoans}
+            transactions={transactions}
+            adjustments={journalAdjustments}
+            coaAccounts={coaAccounts}
+            units={units}
+            selectedUnitFilter={selectedUnitFilter}
+            settings={settings}
+            currentUserEmail={authUser?.email}
+            onSaveLoan={handleSaveInterUnitLoan}
+            onDeleteLoan={handleDeleteInterUnitLoan}
+            onNavigateToLedger={(accountCode) => {
+              if (accountCode) setSelectedLedgerAccountCode(accountCode);
+              setActiveTab('general-ledger');
+            }}
+          />
+        )}
+
+        {activeTab === 'adjustments' && (
+          <AdjustmentView
+            adjustments={journalAdjustments}
+            transactions={transactions}
+            coaAccounts={coaAccounts}
+            assets={assets}
+            units={units}
+            selectedUnitFilter={selectedUnitFilter}
+            settings={settings}
+            currentUserEmail={authUser?.email}
+            onSaveAdjustment={handleSaveAdjustment}
+            onDeleteAdjustment={handleDeleteAdjustment}
+            onNavigateToLedger={(accountCode) => {
+              if (accountCode) setSelectedLedgerAccountCode(accountCode);
+              setActiveTab('general-ledger');
+            }}
+          />
+        )}
+
         {activeTab === 'general-ledger' && (
           <GeneralLedgerView
             transactions={transactions}
+            adjustments={journalAdjustments}
+            interUnitLoans={interUnitLoans}
             coaAccounts={coaAccounts}
             selectedUnitFilter={selectedUnitFilter}
             settings={settings}
             onSelectTransaction={(trx) => setSelectedReceiptTransaction(trx)}
+            onOpenAdjustments={() => setActiveTab('adjustments')}
+            onOpenInterUnitLoans={() => setActiveTab('inter-unit-loans')}
             initialAccountCode={selectedLedgerAccountCode}
           />
         )}
@@ -1149,6 +1251,8 @@ export default function App() {
           <CoaConsolidationView
             coaAccounts={coaAccounts}
             transactions={transactions}
+            adjustments={journalAdjustments}
+            interUnitLoans={interUnitLoans}
             selectedUnitFilter={selectedUnitFilter}
             settings={settings}
             onSaveCoaAccount={handleSaveCoaAccount}

@@ -26,6 +26,8 @@ import {
   Menu,
   X,
   ChevronRight,
+  SlidersHorizontal,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { UnitInfo, UnitType, AppNotification, UserRole } from '../types';
 import { UNITS_DATA } from '../data/seedData';
@@ -79,6 +81,8 @@ const NAV_GROUPS: NavGroup[] = [
     title: 'Keuangan & Akuntansi',
     items: [
       { id: 'transactions', label: 'Transaksi Kas', icon: Receipt },
+      { id: 'inter-unit-loans', label: 'Pinjaman Antar-Unit', icon: ArrowLeftRight },
+      { id: 'adjustments', label: 'Adjustment', icon: SlidersHorizontal },
       { id: 'general-ledger', label: 'Buku Besar', icon: BookOpen },
       { id: 'coa-consolidation', label: 'COA & Konsolidasi', icon: Layers },
       { id: 'budget', label: 'Anggaran (RAB)', icon: PieChart },

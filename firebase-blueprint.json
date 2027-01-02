@@ -255,6 +255,51 @@
         "notes": { "type": "string", "maxLength": 500 }
       },
       "required": ["id", "assetCode", "name", "category", "unit", "acquisitionDate", "acquisitionCost", "salvageValue", "usefulLifeYears", "depreciationMethod", "condition", "location", "custodian"]
+    },
+    "JournalAdjustment": {
+      "title": "JournalAdjustment",
+      "description": "Month-end adjusting journal entry (koreksi kas, selisih opname, depresiasi aset, akrual, reklasifikasi) with balanced debit/credit lines.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "journalNumber": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 32 },
+        "period": { "type": "string", "maxLength": 16 },
+        "unit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "category": { "type": "string", "enum": ["Koreksi Kas", "Selisih Opname", "Depresiasi Aset", "Akrual / Beban", "Reklasifikasi Akun", "Penyesuaian Lainnya"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Posted", "Draft"] },
+        "lines": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["id", "journalNumber", "date", "period", "unit", "category", "description", "status", "lines", "totalAmount"]
+    },
+    "InterUnitLoan": {
+      "title": "InterUnitLoan",
+      "description": "Inter-unit cash/bank lending record between foundation units (e.g., Masjid lending to Pesantren) with receivable/payable status and bounded repayment history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "loanNumber": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 32 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "lenderUnit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "borrowerUnit": { "type": "string", "enum": ["masjid", "tk", "pesantren", "yayasan"] },
+        "lenderCashCoaCode": { "type": "string", "maxLength": 32 },
+        "borrowerCashCoaCode": { "type": "string", "maxLength": 32 },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "Kas"] },
+        "principalAmount": { "type": "number" },
+        "repaidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Aktif", "Cicilan", "Lunas"] },
+        "purpose": { "type": "string", "maxLength": 400 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "repayments": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["id", "loanNumber", "date", "lenderUnit", "borrowerUnit", "lenderCashCoaCode", "borrowerCashCoaCode", "paymentMethod", "principalAmount", "repaidAmount", "status", "purpose", "repayments"]
     }
   },
   "firestore": {
@@ -321,6 +366,14 @@
     "assets/{assetId}": {
       "schema": { "$ref": "#/entities/FixedAsset" },
       "description": "Fixed assets registry with acquisition cost, depreciation schedule parameters, and book value tracking."
+    },
+    "journalAdjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/JournalAdjustment" },
+      "description": "Month-end adjusting journal entries (cash corrections, opname variance, asset depreciation, accruals) managed by authorized foundation staff."
+    },
+    "interUnitLoans/{loanId}": {
+      "schema": { "$ref": "#/entities/InterUnitLoan" },
+      "description": "Inter-unit cash/bank loans and repayment history between foundation units, automatically eliminated in ISAK 35 consolidation."
     }
   }
 }

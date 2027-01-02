@@ -252,6 +252,46 @@ export const INITIAL_COA_ACCOUNTS: CoaAccount[] = [
     openingBalance: 0,
     status: 'Aktif',
   },
+  // Piutang Antar-Unit per Lembaga (Eliminasi Konsolidasi)
+  {
+    id: 'COA-1215',
+    code: '1-215',
+    name: 'Piutang Antar-Unit Masjid Al Bilad',
+    group: 'aset',
+    normalBalance: 'debit',
+    unit: 'masjid',
+    consolidationCode: '1-200',
+    consolidationName: 'Piutang & Aset Lancar Lainnya',
+    isInterUnitElimination: true,
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-1225',
+    code: '1-225',
+    name: 'Piutang Antar-Unit TK Islam Al Bilad',
+    group: 'aset',
+    normalBalance: 'debit',
+    unit: 'tk',
+    consolidationCode: '1-200',
+    consolidationName: 'Piutang & Aset Lancar Lainnya',
+    isInterUnitElimination: true,
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-1235',
+    code: '1-235',
+    name: 'Piutang Antar-Unit Pesantren Islam Al Bilad',
+    group: 'aset',
+    normalBalance: 'debit',
+    unit: 'pesantren',
+    consolidationCode: '1-200',
+    consolidationName: 'Piutang & Aset Lancar Lainnya',
+    isInterUnitElimination: true,
+    openingBalance: 0,
+    status: 'Aktif',
+  },
 
   // =========================================================================
   // 2. LIABILITAS / KEWAJIBAN (2-1xx)
@@ -314,6 +354,46 @@ export const INITIAL_COA_ACCOUNTS: CoaAccount[] = [
     unit: 'pesantren',
     consolidationCode: '2-200',
     consolidationName: 'Dana Titipan & Pendapatan Diterima di Muka',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  // Utang Antar-Unit per Lembaga (Eliminasi Konsolidasi)
+  {
+    id: 'COA-2115',
+    code: '2-115',
+    name: 'Utang Antar-Unit Masjid Al Bilad',
+    group: 'liabilitas',
+    normalBalance: 'kredit',
+    unit: 'masjid',
+    consolidationCode: '2-100',
+    consolidationName: 'Liabilitas Jangka Pendek Konsolidasi',
+    isInterUnitElimination: true,
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-2125',
+    code: '2-125',
+    name: 'Utang Antar-Unit TK Islam Al Bilad',
+    group: 'liabilitas',
+    normalBalance: 'kredit',
+    unit: 'tk',
+    consolidationCode: '2-100',
+    consolidationName: 'Liabilitas Jangka Pendek Konsolidasi',
+    isInterUnitElimination: true,
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-2135',
+    code: '2-135',
+    name: 'Utang Antar-Unit Pesantren Islam Al Bilad',
+    group: 'liabilitas',
+    normalBalance: 'kredit',
+    unit: 'pesantren',
+    consolidationCode: '2-100',
+    consolidationName: 'Liabilitas Jangka Pendek Konsolidasi',
+    isInterUnitElimination: true,
     openingBalance: 0,
     status: 'Aktif',
   },
@@ -1015,6 +1095,104 @@ export const INITIAL_COA_ACCOUNTS: CoaAccount[] = [
     openingBalance: 0,
     status: 'Aktif',
   },
+  // Akumulasi Penyusutan Aset Tetap (Contra-Asset — Normal Kredit)
+  {
+    id: 'COA-1290',
+    code: '1-290',
+    name: 'Akumulasi Penyusutan Aset Tetap Yayasan',
+    group: 'aset',
+    normalBalance: 'kredit',
+    unit: 'yayasan',
+    consolidationCode: '1-300',
+    consolidationName: 'Aset Tetap & Wakaf Konsolidasi',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-1291',
+    code: '1-291',
+    name: 'Akumulasi Penyusutan Aset Tetap Masjid',
+    group: 'aset',
+    normalBalance: 'kredit',
+    unit: 'masjid',
+    consolidationCode: '1-300',
+    consolidationName: 'Aset Tetap & Wakaf Konsolidasi',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-1292',
+    code: '1-292',
+    name: 'Akumulasi Penyusutan Aset Tetap TK Islam',
+    group: 'aset',
+    normalBalance: 'kredit',
+    unit: 'tk',
+    consolidationCode: '1-300',
+    consolidationName: 'Aset Tetap & Wakaf Konsolidasi',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-1293',
+    code: '1-293',
+    name: 'Akumulasi Penyusutan Aset Tetap Pesantren',
+    group: 'aset',
+    normalBalance: 'kredit',
+    unit: 'pesantren',
+    consolidationCode: '1-300',
+    consolidationName: 'Aset Tetap & Wakaf Konsolidasi',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  // Beban Penyusutan Aset Tetap (Normal Debit)
+  {
+    id: 'COA-5008',
+    code: '5-008',
+    name: 'Beban Penyusutan Aset Tetap Yayasan',
+    group: 'beban',
+    normalBalance: 'debit',
+    unit: 'yayasan',
+    consolidationCode: '5-200',
+    consolidationName: 'Beban Operasional, Utilitas & Perawatan Gedung',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-5108',
+    code: '5-108',
+    name: 'Beban Penyusutan Aset Tetap Masjid',
+    group: 'beban',
+    normalBalance: 'debit',
+    unit: 'masjid',
+    consolidationCode: '5-200',
+    consolidationName: 'Beban Operasional, Utilitas & Perawatan Gedung',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-5208',
+    code: '5-208',
+    name: 'Beban Penyusutan Aset Tetap TK Islam',
+    group: 'beban',
+    normalBalance: 'debit',
+    unit: 'tk',
+    consolidationCode: '5-200',
+    consolidationName: 'Beban Operasional, Utilitas & Perawatan Gedung',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
+  {
+    id: 'COA-5308',
+    code: '5-308',
+    name: 'Beban Penyusutan Aset Tetap Pesantren',
+    group: 'beban',
+    normalBalance: 'debit',
+    unit: 'pesantren',
+    consolidationCode: '5-200',
+    consolidationName: 'Beban Operasional, Utilitas & Perawatan Gedung',
+    openingBalance: 0,
+    status: 'Aktif',
+  },
 ];
 
 export const CONSOLIDATION_GROUPS = [
@@ -1070,8 +1248,14 @@ export function resolveChartOfAccounts(
     accountMap.set(acc.code, acc);
   });
 
-  // Ensure every base cash account exists as fallback
-  INITIAL_COA_ACCOUNTS.filter((a) => a.consolidationCode === '1-100').forEach((a) => {
+  // Ensure every base cash, standard depreciation, and inter-unit elimination account exists as fallback
+  INITIAL_COA_ACCOUNTS.filter(
+    (a) =>
+      a.consolidationCode === '1-100' ||
+      a.code.startsWith('1-29') ||
+      a.code.endsWith('08') ||
+      a.isInterUnitElimination === true
+  ).forEach((a) => {
     if (!accountMap.has(a.code)) accountMap.set(a.code, a);
   });
 
@@ -1256,3 +1440,32 @@ export function suggestCoaForTransaction(
     INITIAL_COA_ACCOUNTS[0]
   );
 }
+
+export function getInterUnitReceivableCode(unit: UnitType): string {
+  switch (unit) {
+    case 'masjid':
+      return '1-215';
+    case 'tk':
+      return '1-225';
+    case 'pesantren':
+      return '1-235';
+    case 'yayasan':
+    default:
+      return '1-201';
+  }
+}
+
+export function getInterUnitPayableCode(unit: UnitType): string {
+  switch (unit) {
+    case 'masjid':
+      return '2-115';
+    case 'tk':
+      return '2-125';
+    case 'pesantren':
+      return '2-135';
+    case 'yayasan':
+    default:
+      return '2-102';
+  }
+}
+

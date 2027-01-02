@@ -3,12 +3,15 @@ import {
   CoaAccount,
   CoaCategoryGroup,
   CoaNormalBalance,
+  JournalAdjustment,
+  InterUnitLoan,
   Transaction,
   UnitType,
   FoundationSettings,
 } from '../types';
 import { UNITS_DATA } from '../data/seedData';
 import { CONSOLIDATION_GROUPS, resolveChartOfAccounts } from '../data/coaData';
+import { generateInterUnitLoanPostings } from '../utils/interUnitLoanPostings';
 import {
   Layers,
   GitMerge,
@@ -45,6 +48,8 @@ import {
 interface CoaConsolidationViewProps {
   coaAccounts: CoaAccount[];
   transactions: Transaction[];
+  adjustments?: JournalAdjustment[];
+  interUnitLoans?: InterUnitLoan[];
   selectedUnitFilter: UnitType | 'all';
   settings: FoundationSettings;
   onSaveCoaAccount: (account: CoaAccount) => void;
@@ -94,6 +99,8 @@ const GROUP_ORDER: CoaCategoryGroup[] = ['aset', 'liabilitas', 'aset_neto', 'pen
 export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
   coaAccounts,
   transactions,
+  adjustments = [],
+  interUnitLoans = [],
   selectedUnitFilter,
   settings,
   onSaveCoaAccount,
@@ -154,6 +161,28 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
       });
     });
 
+    const accByCode = new Map<string, CoaAccount>();
+    resolved.accounts.forEach((acc) => accByCode.set(acc.code, acc));
+
+    const applyPosting = (
+      acc: CoaAccount,
+      debit: number,
+      credit: number,
+      isBeforeStart: boolean
+    ) => {
+      const entry = balMap.get(acc.code);
+      if (!entry) return;
+      const delta = acc.normalBalance === 'debit' ? debit - credit : credit - debit;
+      if (isBeforeStart) {
+        entry.opening += delta;
+      } else {
+        entry.debit += debit;
+        entry.credit += credit;
+        entry.txCount += 1;
+      }
+      entry.ending += delta;
+    };
+
     transactions.forEach((trx) => {
       if (endDate && trx.date > endDate) return;
 
@@ -161,31 +190,38 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
       const catAcc = resolved.getCategoryAccount(trx.unit, trx.type, trx.category, trx.coaCode);
       const isBeforeStart = Boolean(startDate && trx.date < startDate);
 
-      const applyPosting = (acc: CoaAccount, debit: number, credit: number) => {
-        const entry = balMap.get(acc.code);
-        if (!entry) return;
-        const delta = acc.normalBalance === 'debit' ? debit - credit : credit - debit;
-        if (isBeforeStart) {
-          entry.opening += delta;
-        } else {
-          entry.debit += debit;
-          entry.credit += credit;
-          entry.txCount += 1;
-        }
-        entry.ending += delta;
-      };
-
       if (trx.type === 'in') {
-        applyPosting(cashAcc, trx.amount, 0);
-        applyPosting(catAcc, 0, trx.amount);
+        applyPosting(cashAcc, trx.amount, 0, isBeforeStart);
+        applyPosting(catAcc, 0, trx.amount, isBeforeStart);
       } else {
-        applyPosting(catAcc, trx.amount, 0);
-        applyPosting(cashAcc, 0, trx.amount);
+        applyPosting(catAcc, trx.amount, 0, isBeforeStart);
+        applyPosting(cashAcc, 0, trx.amount, isBeforeStart);
       }
     });
 
+    adjustments
+      .filter((adj) => adj.status === 'Posted')
+      .forEach((adj) => {
+        if (endDate && adj.date > endDate) return;
+        const isBeforeStart = Boolean(startDate && adj.date < startDate);
+        adj.lines.forEach((line) => {
+          const acc = accByCode.get(line.accountCode);
+          if (!acc) return;
+          applyPosting(acc, Number(line.debit) || 0, Number(line.credit) || 0, isBeforeStart);
+        });
+      });
+
+    const loanLegs = generateInterUnitLoanPostings(interUnitLoans, accByCode);
+    loanLegs.forEach((leg) => {
+      if (endDate && leg.date > endDate) return;
+      const acc = accByCode.get(leg.accountCode);
+      if (!acc) return;
+      const isBeforeStart = Boolean(startDate && leg.date < startDate);
+      applyPosting(acc, leg.debit, leg.credit, isBeforeStart);
+    });
+
     return { accounts: resolved.accounts, balancesByCode: balMap };
-  }, [coaAccounts, transactions, startDate, endDate]);
+  }, [coaAccounts, transactions, adjustments, interUnitLoans, startDate, endDate]);
 
   // Filtered COA list for Tab 2
   const filteredAccounts = useMemo(() => {
@@ -240,7 +276,9 @@ export const CoaConsolidationView: React.FC<CoaConsolidationViewProps> = ({
     });
 
     accounts.forEach((acc) => {
-      const bal = balancesByCode.get(acc.code)?.ending || 0;
+      const rawBal = balancesByCode.get(acc.code)?.ending || 0;
+      const groupNormal = GROUP_META[acc.group].defaultNormal;
+      const bal = acc.normalBalance === groupNormal ? rawBal : -rawBal;
       if (!lineMap.has(acc.consolidationCode)) {
         lineMap.set(acc.consolidationCode, {
           code: acc.consolidationCode,

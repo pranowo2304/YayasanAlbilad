@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Transaction,
+  JournalAdjustment,
+  InterUnitLoan,
   UnitType,
   FoundationSettings,
   CoaAccount,
@@ -9,6 +11,7 @@ import {
 } from '../types';
 import { UNITS_DATA } from '../data/seedData';
 import { resolveChartOfAccounts } from '../data/coaData';
+import { generateInterUnitLoanPostings } from '../utils/interUnitLoanPostings';
 import {
   BookOpen,
   FileSpreadsheet,
@@ -35,16 +38,25 @@ import {
 
 interface GeneralLedgerViewProps {
   transactions: Transaction[];
+  adjustments?: JournalAdjustment[];
+  interUnitLoans?: InterUnitLoan[];
   coaAccounts: CoaAccount[];
   selectedUnitFilter: UnitType | 'all';
   settings: FoundationSettings;
   onSelectTransaction: (trx: Transaction) => void;
+  onOpenAdjustments?: () => void;
+  onOpenInterUnitLoans?: () => void;
   initialAccountCode?: string;
 }
 
 interface JournalPosting {
   id: string;
-  transaction: Transaction;
+  transaction?: Transaction;
+  unit: UnitType;
+  isAdjustment?: boolean;
+  adjustmentCategory?: string;
+  isInterUnitLoan?: boolean;
+  isLoanRepayment?: boolean;
   date: string;
   ref: string;
   accountCode: string;
@@ -62,10 +74,14 @@ interface LedgerRow extends JournalPosting {
 
 export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
   transactions,
+  adjustments = [],
+  interUnitLoans = [],
   coaAccounts,
   selectedUnitFilter,
   settings,
   onSelectTransaction,
+  onOpenAdjustments,
+  onOpenInterUnitLoans,
   initialAccountCode,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'ledger' | 'journal' | 'trial-balance'>('ledger');
@@ -120,6 +136,9 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
       transactions
     );
 
+    const coaByCode = new Map<string, CoaAccount>();
+    coa.forEach((a) => coaByCode.set(a.code, a));
+
     // Sort chronologically ascending for accurate running balance calculation
     const sortedTrx = [...unitScopedTrx].sort((a, b) => {
       const dateDiff = a.date.localeCompare(b.date);
@@ -140,6 +159,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
         postings.push({
           id: `${trx.id}-D`,
           transaction: trx,
+          unit: trx.unit,
           date: trx.date,
           ref,
           accountCode: cashAcc.code,
@@ -153,6 +173,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
         postings.push({
           id: `${trx.id}-K`,
           transaction: trx,
+          unit: trx.unit,
           date: trx.date,
           ref,
           accountCode: catAcc.code,
@@ -168,6 +189,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
         postings.push({
           id: `${trx.id}-D`,
           transaction: trx,
+          unit: trx.unit,
           date: trx.date,
           ref,
           accountCode: catAcc.code,
@@ -181,6 +203,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
         postings.push({
           id: `${trx.id}-K`,
           transaction: trx,
+          unit: trx.unit,
           date: trx.date,
           ref,
           accountCode: cashAcc.code,
@@ -194,8 +217,71 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
       }
     });
 
+    // Merge Posted Adjusting Journal Entries (Adjustment)
+    const postedAdjustments = adjustments
+      .filter((a) => a.status === 'Posted' && (unitFilter === 'all' || a.unit === unitFilter))
+      .sort((a, b) => {
+        const d = a.date.localeCompare(b.date);
+        return d !== 0 ? d : a.journalNumber.localeCompare(b.journalNumber);
+      });
+
+    postedAdjustments.forEach((adj) => {
+      // Ensure Debit lines precede Credit lines for clean Jurnal Umum formatting
+      const orderedLines = [...adj.lines].sort((a, b) => (b.debit > 0 ? 1 : 0) - (a.debit > 0 ? 1 : 0));
+      orderedLines.forEach((line, idx) => {
+        const acc = coaByCode.get(line.accountCode);
+        const oppositeLine = orderedLines.find((other) =>
+          line.debit > 0 ? other.credit > 0 : other.debit > 0
+        );
+        postings.push({
+          id: `${adj.id}-L${idx}`,
+          unit: adj.unit,
+          isAdjustment: true,
+          adjustmentCategory: adj.category,
+          date: adj.date,
+          ref: adj.journalNumber,
+          accountCode: line.accountCode,
+          accountName: acc?.name || line.accountName,
+          contraAccountCode: oppositeLine?.accountCode || 'ADJ',
+          contraAccountName: oppositeLine?.accountName || 'Jurnal Penyesuaian',
+          description: line.memo ? `[ADJ] ${adj.description} — ${line.memo}` : `[ADJ] ${adj.description}`,
+          debit: Number(line.debit) || 0,
+          credit: Number(line.credit) || 0,
+        });
+      });
+    });
+
+    // Merge Inter-Unit Loans & Repayments double-entry postings
+    const loanLegs = generateInterUnitLoanPostings(interUnitLoans, coaByCode);
+    loanLegs
+      .filter((leg) => unitFilter === 'all' || leg.unit === unitFilter)
+      .forEach((leg) => {
+        postings.push({
+          id: leg.id,
+          unit: leg.unit,
+          isInterUnitLoan: true,
+          isLoanRepayment: leg.isRepayment,
+          date: leg.date,
+          ref: leg.ref,
+          accountCode: leg.accountCode,
+          accountName: leg.accountName,
+          contraAccountCode: leg.contraAccountCode,
+          contraAccountName: leg.contraAccountName,
+          description: leg.description,
+          debit: leg.debit,
+          credit: leg.credit,
+        });
+      });
+
+    // Maintain chronological order across cash entries, adjustments, and inter-unit loans
+    postings.sort((a, b) => {
+      const dateDiff = a.date.localeCompare(b.date);
+      if (dateDiff !== 0) return dateDiff;
+      return a.ref.localeCompare(b.ref);
+    });
+
     return { accounts: coa, allPostings: postings };
-  }, [coaAccounts, transactions, unitFilter]);
+  }, [coaAccounts, transactions, adjustments, interUnitLoans, unitFilter]);
 
   // Compute per-account summary (Opening, Period Debit/Credit, Ending Balance, Entry Count)
   const accountSummaries = useMemo(() => {
@@ -410,7 +496,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
       'No. Bukti': p.ref,
       'Kode Akun': p.accountCode,
       'Nama Akun': p.accountName,
-      Unit: UNITS_DATA.find((u) => u.id === p.transaction.unit)?.shortName || p.transaction.unit,
+      Unit: UNITS_DATA.find((u) => u.id === p.unit)?.shortName || p.unit,
       Uraian: p.description,
       Debit: p.debit,
       Kredit: p.credit,
@@ -952,13 +1038,27 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                       </tr>
 
                       {filteredLedgerRows.map((row, index) => {
-                        const unitInfo = UNITS_DATA.find((u) => u.id === row.transaction.unit);
+                        const unitInfo = UNITS_DATA.find((u) => u.id === row.unit);
                         return (
                           <tr
                             key={row.id}
-                            onClick={() => onSelectTransaction(row.transaction)}
+                            onClick={() => {
+                              if (row.transaction) {
+                                onSelectTransaction(row.transaction);
+                              } else if (row.isInterUnitLoan && onOpenInterUnitLoans) {
+                                onOpenInterUnitLoans();
+                              } else if (row.isAdjustment && onOpenAdjustments) {
+                                onOpenAdjustments();
+                              }
+                            }}
                             className={getAlternatingRowClass(index, 'cursor-pointer')}
-                            title="Klik untuk melihat kwitansi transaksi"
+                            title={
+                              row.isInterUnitLoan
+                                ? 'Entri Pinjaman Antar-Lembaga (Klik untuk buka modul Pinjaman Antar-Unit)'
+                                : row.isAdjustment
+                                ? 'Entri Jurnal Penyesuaian (Klik untuk buka modul Adjustment)'
+                                : 'Klik untuk melihat kwitansi transaksi'
+                            }
                           >
                             <td className="py-3 px-4 whitespace-nowrap">
                               <div className="font-bold text-black dark:text-slate-100 tabular-nums">{row.date}</div>
@@ -970,6 +1070,16 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                             <td className="py-3 px-4">
                               <div className="font-bold text-black dark:text-slate-100">{row.description}</div>
                               <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                {row.isInterUnitLoan && (
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-200 dark:bg-teal-900/60 text-black dark:text-teal-300 border border-black/20 dark:border-teal-700">
+                                    {row.isLoanRepayment ? 'Pelunasan Pinjaman' : 'Pinjaman Antar-Unit'}
+                                  </span>
+                                )}
+                                {row.isAdjustment && (
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-900/60 text-black dark:text-amber-300 border border-black/20 dark:border-amber-700">
+                                    Adjustment{row.adjustmentCategory ? `: ${row.adjustmentCategory}` : ''}
+                                  </span>
+                                )}
                                 <span className="text-[10px] font-mono font-semibold bg-white/80 dark:bg-slate-800 text-black dark:text-slate-300 border border-black/20 dark:border-slate-700 px-1.5 py-0.5 rounded">
                                   Lawan: {row.contraAccountCode} {row.contraAccountName}
                                 </span>
@@ -1070,7 +1180,15 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                   return (
                     <tr
                       key={p.id}
-                      onClick={() => onSelectTransaction(p.transaction)}
+                      onClick={() => {
+                        if (p.transaction) {
+                          onSelectTransaction(p.transaction);
+                        } else if (p.isInterUnitLoan && onOpenInterUnitLoans) {
+                          onOpenInterUnitLoans();
+                        } else if (p.isAdjustment && onOpenAdjustments) {
+                          onOpenAdjustments();
+                        }
+                      }}
                       className={getAlternatingRowClass(index, 'cursor-pointer')}
                     >
                       <td className="py-2.5 px-4 whitespace-nowrap">

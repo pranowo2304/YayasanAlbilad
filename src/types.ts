@@ -200,4 +200,67 @@ export interface FixedAsset {
   notes?: string;
 }
 
+export type AdjustmentCategory =
+  | 'Koreksi Kas'
+  | 'Selisih Opname'
+  | 'Depresiasi Aset'
+  | 'Akrual / Beban'
+  | 'Reklasifikasi Akun'
+  | 'Penyesuaian Lainnya';
 
+export interface AdjustmentLine {
+  accountCode: string;
+  accountName: string;
+  debit: number;
+  credit: number;
+  memo?: string;
+}
+
+export interface JournalAdjustment {
+  id: string;
+  journalNumber: string;
+  date: string; // YYYY-MM-DD
+  period: string; // YYYY-MM
+  unit: UnitType;
+  category: AdjustmentCategory;
+  description: string;
+  reference?: string;
+  status: 'Posted' | 'Draft';
+  lines: AdjustmentLine[];
+  totalAmount: number;
+  createdBy?: string;
+}
+
+export type InterUnitLoanStatus = 'Aktif' | 'Cicilan' | 'Lunas';
+
+export interface InterUnitLoanRepayment {
+  id: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  paymentMethod: 'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas';
+  lenderCashCoaCode: string;
+  borrowerCashCoaCode: string;
+  reference?: string;
+  notes?: string;
+  recordedBy?: string;
+}
+
+export interface InterUnitLoan {
+  id: string;
+  loanNumber: string;
+  date: string; // YYYY-MM-DD
+  dueDate?: string; // YYYY-MM-DD
+  lenderUnit: UnitType;
+  borrowerUnit: UnitType;
+  lenderCashCoaCode: string;
+  borrowerCashCoaCode: string;
+  paymentMethod: 'Tunai' | 'Transfer Bank' | 'QRIS' | 'Kas';
+  principalAmount: number;
+  repaidAmount: number;
+  status: InterUnitLoanStatus;
+  purpose: string;
+  reference?: string;
+  notes?: string;
+  repayments: InterUnitLoanRepayment[];
+  createdBy?: string;
+}

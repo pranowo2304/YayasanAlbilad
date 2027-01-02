@@ -35,9 +35,6 @@ service cloud.firestore {
         get(/databases/$(database)/documents/userAccess/$(normalizeEmailKey(request.auth.token.email))).data.status == 'Aktif';
     }
 
-    // Accounts explicitly provisioned by Super Admin bind the exact Firebase Auth UID
-    // in userAccess/{emailKey}.authUid, preventing unverified self-signup spoofing while
-    // allowing immediate login even when Firebase verification emails are delayed/blocked.
     function hasProvisionedActiveAccess() {
       return isSignedIn() &&
         request.auth.token.email is string &&
@@ -342,6 +339,66 @@ service cloud.firestore {
         isValidOptionalString(data, 'notes', 500);
     }
 
+    function isValidJournalAdjustment(data, docId) {
+      return data.keys().hasAll([
+          'id', 'journalNumber', 'date', 'period', 'unit',
+          'category', 'description', 'status', 'lines', 'totalAmount'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'journalNumber', 'date', 'period', 'unit',
+          'category', 'description', 'reference', 'status',
+          'lines', 'totalAmount', 'createdBy'
+        ]) &&
+        data.id == docId &&
+        data.journalNumber is string && data.journalNumber.size() >= 1 && data.journalNumber.size() <= 60 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 32 &&
+        data.period is string && data.period.size() >= 1 && data.period.size() <= 16 &&
+        isValidUnit(data.unit) &&
+        data.category is string && data.category in [
+          'Koreksi Kas', 'Selisih Opname', 'Depresiasi Aset',
+          'Akrual / Beban', 'Reklasifikasi Akun', 'Penyesuaian Lainnya'
+        ] &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 500 &&
+        isValidOptionalString(data, 'reference', 120) &&
+        data.status is string && data.status in ['Posted', 'Draft'] &&
+        data.lines is list && data.lines.size() >= 2 && data.lines.size() <= 20 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        isValidOptionalString(data, 'createdBy', 150);
+    }
+
+    function isValidInterUnitLoan(data, docId) {
+      return data.keys().hasAll([
+          'id', 'loanNumber', 'date', 'lenderUnit', 'borrowerUnit',
+          'lenderCashCoaCode', 'borrowerCashCoaCode', 'paymentMethod',
+          'principalAmount', 'repaidAmount', 'status', 'purpose', 'repayments'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'loanNumber', 'date', 'dueDate', 'lenderUnit', 'borrowerUnit',
+          'lenderCashCoaCode', 'borrowerCashCoaCode', 'paymentMethod',
+          'principalAmount', 'repaidAmount', 'status', 'purpose',
+          'reference', 'notes', 'repayments', 'createdBy'
+        ]) &&
+        data.id == docId &&
+        data.loanNumber is string && data.loanNumber.size() >= 1 && data.loanNumber.size() <= 60 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 32 &&
+        isValidOptionalString(data, 'dueDate', 32) &&
+        isValidUnit(data.lenderUnit) &&
+        isValidUnit(data.borrowerUnit) &&
+        data.lenderUnit != data.borrowerUnit &&
+        data.lenderCashCoaCode is string && data.lenderCashCoaCode.size() >= 1 && data.lenderCashCoaCode.size() <= 32 &&
+        data.borrowerCashCoaCode is string && data.borrowerCashCoaCode.size() >= 1 && data.borrowerCashCoaCode.size() <= 32 &&
+        data.paymentMethod is string && data.paymentMethod in ['Tunai', 'Transfer Bank', 'QRIS', 'Kas'] &&
+        data.principalAmount is number && data.principalAmount > 0 &&
+        data.repaidAmount is number && data.repaidAmount >= 0 && data.repaidAmount <= data.principalAmount &&
+        data.status is string && data.status in ['Aktif', 'Cicilan', 'Lunas'] &&
+        data.purpose is string && data.purpose.size() >= 1 && data.purpose.size() <= 400 &&
+        isValidOptionalString(data, 'reference', 120) &&
+        isValidOptionalString(data, 'notes', 500) &&
+        data.repayments is list && data.repayments.size() <= 60 &&
+        (data.repayments.size() == 0 || data.repayments[0] is map) &&
+        isValidOptionalString(data, 'createdBy', 150);
+    }
+
     // --- Collection Rules ---
 
     // Startup connection check sentinel (read-only non-PII doc for signed-in clients)
@@ -544,6 +601,36 @@ service cloud.firestore {
           'coaCode', 'notes'
         ]);
       allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    match /journalAdjustments/{adjustmentId} {
+      allow get: if isValidId(adjustmentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(adjustmentId) && isValidJournalAdjustment(incoming(), adjustmentId) && isAdmin();
+      allow update: if isValidId(adjustmentId) && isValidJournalAdjustment(incoming(), adjustmentId) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'journalNumber', 'date', 'period', 'unit',
+          'category', 'description', 'reference', 'status',
+          'lines', 'totalAmount', 'createdBy'
+        ]);
+      allow delete: if isValidId(adjustmentId) && isAdmin();
+    }
+
+    match /interUnitLoans/{loanId} {
+      allow get: if isValidId(loanId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(loanId) && isValidInterUnitLoan(incoming(), loanId) && isAdmin();
+      allow update: if isValidId(loanId) && isValidInterUnitLoan(incoming(), loanId) &&
+        (existing().status != 'Lunas' || isAdmin()) && isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'loanNumber', 'date', 'dueDate', 'lenderUnit', 'borrowerUnit',
+          'lenderCashCoaCode', 'borrowerCashCoaCode', 'paymentMethod',
+          'principalAmount', 'repaidAmount', 'status', 'purpose',
+          'reference', 'notes', 'repayments', 'createdBy'
+        ]);
+      allow delete: if isValidId(loanId) && isAdmin();
     }
   }
 }
